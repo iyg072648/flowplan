@@ -1,6 +1,6 @@
 {
   "name": "@iyg072648/flowplan-backend",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "FlowPlan AI 학습 플래너 백엔드 서비스 패키지",
   "main": "dist/index.js",
   "files": [

@@ -43,19 +43,25 @@ jobs:
           (cd frontend && npm audit --json > ../security-reports/frontend-audit.json || true)
 
       - name: 🛡️ Run Snyk Security Scan (when SNYK_TOKEN is configured)
-        if: ${{ secrets.SNYK_TOKEN != '' }}
-        continue-on-error: true
-        uses: snyk/actions/node@master
+        id: snyk_scan
+        shell: bash
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --file=backend/package.json --severity-threshold=high --json-file-output=security-reports/snyk-backend.json
+        run: |
+          if [ -n "$SNYK_TOKEN" ]; then
+            echo "🛡️ Running Snyk security scan..."
+            npx --yes snyk test --file=backend/package.json --severity-threshold=high --json-file-output=security-reports/snyk-backend.json || true
+            echo "executed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ℹ️ SNYK_TOKEN is not configured. Skipping Snyk CLI scan and proceeding with npm audit report."
+            echo "executed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 📊 Generate Consolidated Security Report
         id: generate_report
         shell: bash
         env:
-          HAS_SNYK_TOKEN: ${{ secrets.SNYK_TOKEN != '' }}
+          HAS_SNYK_TOKEN: ${{ steps.snyk_scan.outputs.executed }}
         run: |
           node - <<'EOF'
           const fs = require('fs');
