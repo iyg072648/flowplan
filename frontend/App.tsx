@@ -18,7 +18,7 @@ import {
   User as UserIcon,
   Plus,
   LogOut,
-  Menu,
+  Search,
 } from 'lucide-react';
 import { THEME } from './src/theme/tokens';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -28,6 +28,8 @@ import { GoalCreateScreen } from './src/screens/GoalCreateScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { MyPageScreen } from './src/screens/MyPageScreen';
 import { OverloadResolutionModal } from './src/components/OverloadResolutionModal';
+import { CommandPaletteModal, CommandAction } from './src/components/CommandPaletteModal';
+import { PomodoroTimerModal } from './src/components/PomodoroTimerModal';
 import {
   FlowPlanState,
   GoalItem,
@@ -53,11 +55,26 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>('HOME');
   const [isGoalCreateModal, setIsGoalCreateModal] = useState(false);
   const [overloadPreview, setOverloadPreview] = useState<OverloadPreview | null>(null);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isQuickTimerOpen, setIsQuickTimerOpen] = useState(false);
 
   // 상태 변경 시 브라우저 localStorage에 자동 영속 저장
   useEffect(() => {
     saveFlowPlanState(state);
   }, [state]);
+
+  // 글로벌 Ctrl+K / Cmd+K 커맨드 팔레트 단축키 리스너
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
 
   const token = state.user?.token || null;
   const nickname = state.user?.nickname || '';
@@ -269,6 +286,82 @@ export default function App() {
       sessions: [],
     }));
   };
+
+  const commandActions: CommandAction[] = [
+    {
+      id: 'new-goal',
+      label: '새 목표 만들기',
+      description: '목표 기간·휴무 요일·주말 2배 배정 설정으로 일정 생성',
+      shortcut: 'New',
+      keywords: 'goal create 목표 생성 추가',
+      icon: 'plus',
+      onExecute: () => setIsGoalCreateModal(true),
+    },
+    {
+      id: 'quick-timer',
+      label: '집중 타이머 바로 시작 (15/25/50분)',
+      description: '백색소음 믹서와 함께 뽀모도로 타이머 열기',
+      shortcut: 'Timer',
+      keywords: 'pomodoro timer focus 집중 타이머 뽀모도로 백색소음',
+      icon: 'timer',
+      onExecute: () => setIsQuickTimerOpen(true),
+    },
+    {
+      id: 'reschedule',
+      label: '밀린 일정 재조정',
+      description: '과거 미완료 과제를 남은 기간으로 균등 재배치',
+      keywords: 'reschedule delay 밀린 재조정 일정',
+      icon: 'reschedule',
+      onExecute: () => {
+        const moved = handleRescheduleDelayed();
+        if (moved > 0) alert(`밀린 학습 ${moved}개를 재배치했습니다.`);
+      },
+    },
+    {
+      id: 'go-home',
+      label: '홈 대시보드로 이동',
+      description: '오늘의 할 일과 집중 현황 확인',
+      keywords: 'home dashboard 홈 대시보드',
+      icon: 'home',
+      onExecute: () => {
+        setIsGoalCreateModal(false);
+        setActiveTab('HOME');
+      },
+    },
+    {
+      id: 'go-calendar',
+      label: '학습 캘린더로 이동',
+      description: '월간 일정 확인 및 날짜별 빠른 추가',
+      keywords: 'calendar schedule 캘린더 달력 일정',
+      icon: 'calendar',
+      onExecute: () => {
+        setIsGoalCreateModal(false);
+        setActiveTab('CALENDAR');
+      },
+    },
+    {
+      id: 'go-stats',
+      label: '학습 통계로 이동',
+      description: '주간/월간 집중 시간 및 과목별 순공 비중 확인',
+      keywords: 'stats chart analytics 통계 차트 분석 순공',
+      icon: 'stats',
+      onExecute: () => {
+        setIsGoalCreateModal(false);
+        setActiveTab('STATS');
+      },
+    },
+    {
+      id: 'go-my',
+      label: '마이페이지로 이동',
+      description: '프로필 수정 및 Feature Flag 실험실 제어',
+      keywords: 'my profile flag 마이페이지 프로필 설정',
+      icon: 'my',
+      onExecute: () => {
+        setIsGoalCreateModal(false);
+        setActiveTab('MY');
+      },
+    },
+  ];
 
   if (!token) {
     return (
@@ -525,6 +618,17 @@ export default function App() {
             </View>
             <View style={styles.headerRight}>
               <TouchableOpacity
+                style={styles.cmdTriggerBtn}
+                onPress={() => setIsCommandPaletteOpen(true)}
+                activeOpacity={0.8}
+              >
+                <Search size={14} color={THEME.inkMuted} strokeWidth={2} />
+                <Text style={styles.cmdTriggerText}>빠른 명령</Text>
+                <View style={styles.cmdKbdBadge}>
+                  <Text style={styles.cmdKbdText}>Ctrl K</Text>
+                </View>
+              </TouchableOpacity>
+              <TouchableOpacity
                 style={styles.profileBadge}
                 onPress={() => {
                   setIsGoalCreateModal(false);
@@ -547,6 +651,24 @@ export default function App() {
           preview={overloadPreview}
           onSelectMode={applyRescheduleMode}
           onClose={() => setOverloadPreview(null)}
+        />
+        <CommandPaletteModal
+          visible={isCommandPaletteOpen}
+          actions={commandActions}
+          onClose={() => setIsCommandPaletteOpen(false)}
+        />
+        <PomodoroTimerModal
+          visible={isQuickTimerOpen}
+          onClose={() => setIsQuickTimerOpen(false)}
+          taskTitle="빠른 집중 세션"
+          accessToken={token}
+          onSessionSaved={(mins, _tid, startIso, endIso) =>
+            handleRecordSession({
+              focusedMinutes: mins,
+              startTime: startIso || new Date(Date.now() - mins * 60 * 1000).toISOString(),
+              endTime: endIso || new Date().toISOString(),
+            })
+          }
         />
       </View>
     );
@@ -571,6 +693,17 @@ export default function App() {
             </View>
 
             <View style={styles.headerRight}>
+              <TouchableOpacity
+                style={styles.cmdTriggerBtn}
+                onPress={() => setIsCommandPaletteOpen(true)}
+                activeOpacity={0.8}
+              >
+                <Search size={14} color={THEME.inkMuted} strokeWidth={2} />
+                <Text style={styles.cmdTriggerText}>빠른 명령</Text>
+                <View style={styles.cmdKbdBadge}>
+                  <Text style={styles.cmdKbdText}>Ctrl K</Text>
+                </View>
+              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.profileBadge}
                 onPress={() => {
@@ -700,6 +833,24 @@ export default function App() {
         preview={overloadPreview}
         onSelectMode={applyRescheduleMode}
         onClose={() => setOverloadPreview(null)}
+      />
+      <CommandPaletteModal
+        visible={isCommandPaletteOpen}
+        actions={commandActions}
+        onClose={() => setIsCommandPaletteOpen(false)}
+      />
+      <PomodoroTimerModal
+        visible={isQuickTimerOpen}
+        onClose={() => setIsQuickTimerOpen(false)}
+        taskTitle="빠른 집중 세션"
+        accessToken={token}
+        onSessionSaved={(mins, _tid, startIso, endIso) =>
+          handleRecordSession({
+            focusedMinutes: mins,
+            startTime: startIso || new Date(Date.now() - mins * 60 * 1000).toISOString(),
+            endTime: endIso || new Date().toISOString(),
+          })
+        }
       />
     </View>
   );
@@ -924,6 +1075,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  cmdTriggerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  cmdTriggerText: { fontSize: 12.5, color: THEME.inkSecondary, fontWeight: '500' },
+  cmdKbdBadge: {
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  cmdKbdText: { fontSize: 10.5, fontWeight: '700', color: THEME.inkMuted },
   profileBadge: {
     width: 34,
     height: 34,

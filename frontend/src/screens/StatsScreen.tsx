@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { Clock, CheckCircle2, Target, TrendingUp } from 'lucide-react';
+import { Clock, CheckCircle2, Target, TrendingUp, AlertTriangle, PieChart } from 'lucide-react';
 import {
   GoalItem,
   TaskItem,
@@ -116,6 +116,67 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({
       )}의 순공시간과 ${completedTasksCount}개의 완료 과제가 기록되었습니다.`;
     }
 
+    // 과목(목표)별 순공 시간 비중 및 편식 공부 탐지
+    const taskGoalMap = new Map<string, string>();
+    tasks.forEach(t => taskGoalMap.set(t.id, t.goalId));
+
+    const goalMinutesMap = new Map<string, number>();
+    goals.forEach(g => goalMinutesMap.set(g.id, 0));
+    let freeMinutes = 0;
+
+    sessions.forEach(s => {
+      const mins = s.focusedMinutes || 0;
+      if (mins <= 0) return;
+      const gid = s.taskId ? taskGoalMap.get(s.taskId) : undefined;
+      if (gid && goalMinutesMap.has(gid)) {
+        goalMinutesMap.set(gid, (goalMinutesMap.get(gid) || 0) + mins);
+      } else {
+        freeMinutes += mins;
+      }
+    });
+
+    const totalAllTimeFocus =
+      Array.from(goalMinutesMap.values()).reduce((a, b) => a + b, 0) + freeMinutes;
+
+    const subjectFocusShares = [
+      ...goals.map(g => {
+        const mins = goalMinutesMap.get(g.id) || 0;
+        const sharePercent =
+          totalAllTimeFocus > 0 ? Math.round((mins / totalAllTimeFocus) * 100) : 0;
+        return {
+          id: g.id,
+          name: g.name,
+          color: g.color || THEME.accent,
+          minutes: mins,
+          sharePercent,
+        };
+      }),
+      ...(freeMinutes > 0
+        ? [
+            {
+              id: 'free-focus',
+              name: '자유 집중',
+              color: '#71717A',
+              minutes: freeMinutes,
+              sharePercent:
+                totalAllTimeFocus > 0 ? Math.round((freeMinutes / totalAllTimeFocus) * 100) : 0,
+            },
+          ]
+        : []),
+    ].sort((a, b) => b.minutes - a.minutes);
+
+    let imbalanceWarning: string | null = null;
+    if (goals.length >= 2 && totalAllTimeFocus > 0) {
+      const goalOnlyShares = subjectFocusShares.filter(s => s.id !== 'free-focus');
+      const top = goalOnlyShares[0];
+      const neglected = goalOnlyShares.filter(s => s.minutes === 0);
+      if (top && top.sharePercent >= 70) {
+        imbalanceWarning = `'${top.name}'에 전체 집중 시간의 ${top.sharePercent}%가 쏠려 있습니다. 다른 목표 과목도 균형 있게 배분해 보세요.`;
+      } else if (neglected.length > 0) {
+        imbalanceWarning = `'${neglected[0].name}' 목표의 집중 기록이 아직 0분입니다. 짧은 15분 세션으로 균형을 맞춰 보세요.`;
+      }
+    }
+
     return {
       totalFocusedMinutes,
       totalFocusedFormatted: formatHoursMins(totalFocusedMinutes),
@@ -125,6 +186,9 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({
       chartData,
       maxChartMinutes,
       goalStats,
+      subjectFocusShares,
+      totalAllTimeFocus,
+      imbalanceWarning,
       summaryNote,
     };
   }, [period, goals, tasks, sessions, todayStr]);
@@ -306,6 +370,63 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({
         )}
       </View>
 
+      {/* 과목(목표)별 순공 시간 비중 & 편식 공부 경고 */}
+      <View style={styles.card}>
+        <View style={styles.chartHeader}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <PieChart size={16} color={THEME.accent} strokeWidth={2} />
+            <Text style={styles.chartTitle}>과목별 순공 시간 비중</Text>
+          </View>
+          <Text style={styles.unitText}>총 {formatHoursMins(stats.totalAllTimeFocus)}</Text>
+        </View>
+
+        {stats.imbalanceWarning && (
+          <View style={styles.imbalanceBanner}>
+            <AlertTriangle size={15} color={THEME.warnAccent} strokeWidth={2} />
+            <Text style={styles.imbalanceText}>{stats.imbalanceWarning}</Text>
+          </View>
+        )}
+
+        {stats.totalAllTimeFocus === 0 ? (
+          <Text style={styles.emptyText}>
+            뽀모도로 타이머로 과목별 집중 기록을 남기면 투입 시간 비중이 표시됩니다.
+          </Text>
+        ) : (
+          <View style={{ gap: 12 }}>
+            <View style={styles.stackedBar}>
+              {stats.subjectFocusShares
+                .filter(s => s.minutes > 0)
+                .map(s => (
+                  <View
+                    key={s.id}
+                    style={{
+                      flex: s.minutes,
+                      height: '100%',
+                      backgroundColor: s.color,
+                    }}
+                  />
+                ))}
+            </View>
+
+            <View style={{ gap: 8 }}>
+              {stats.subjectFocusShares.map(s => (
+                <View key={s.id} style={styles.shareRow}>
+                  <View style={styles.goalNameRow}>
+                    <View style={[styles.goalDot, { backgroundColor: s.color }]} />
+                    <Text style={styles.shareName} numberOfLines={1}>
+                      {s.name}
+                    </Text>
+                  </View>
+                  <Text style={styles.shareValue}>
+                    {s.minutes}분 ({s.sharePercent}%)
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+      </View>
+
       <View style={styles.summaryNoteCard}>
         <View style={styles.noteHeader}>
           <TrendingUp size={16} color={THEME.accent} strokeWidth={2} />
@@ -449,6 +570,32 @@ const styles = StyleSheet.create({
   },
   goalFill: { height: '100%', borderRadius: 3 },
   goalMeta: { fontSize: 11.5, color: THEME.inkMuted },
+  imbalanceBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: THEME.warnBg,
+    borderWidth: 1,
+    borderColor: THEME.warnBorder,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 14,
+  },
+  imbalanceText: { flex: 1, fontSize: 12.5, color: THEME.warnText, lineHeight: 18 },
+  stackedBar: {
+    flexDirection: 'row',
+    height: 12,
+    borderRadius: 6,
+    overflow: 'hidden',
+    backgroundColor: THEME.surfaceMuted,
+  },
+  shareRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  shareName: { fontSize: 13, fontWeight: '600', color: THEME.ink, flex: 1 },
+  shareValue: { fontSize: 12.5, fontWeight: '700', color: THEME.inkSecondary },
   summaryNoteCard: {
     backgroundColor: THEME.accentSoft,
     borderWidth: 1,

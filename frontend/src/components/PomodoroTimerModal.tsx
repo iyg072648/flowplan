@@ -7,8 +7,9 @@ import {
   Modal,
   ActivityIndicator,
 } from 'react-native';
-import { X, Play, Pause, RotateCcw, Check, Volume2, VolumeX } from 'lucide-react';
+import { X, Play, Pause, RotateCcw, Check, Volume2, VolumeX, Headphones } from 'lucide-react';
 import { getApiBaseUrl } from '../store/flowPlanStore';
+import { ambientSoundEngine, AmbientSoundType } from '../utils/ambientSound';
 import { THEME } from '../theme/tokens';
 
 interface PomodoroTimerModalProps {
@@ -81,8 +82,35 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
   const [stopwatchSeconds, setStopwatchSeconds] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [ambientType, setAmbientType] = useState<AmbientSoundType>('off');
+  const [ambientVolume, setAmbientVolume] = useState<number>(0.25);
   const [isSaving, setIsSaving] = useState(false);
   const [completeTaskOnFinish, setCompleteTaskOnFinish] = useState(true);
+
+  const handleSelectAmbient = (next: AmbientSoundType) => {
+    setAmbientType(next);
+    if (next === 'off') {
+      ambientSoundEngine.stop();
+    } else {
+      ambientSoundEngine.play(next, ambientVolume);
+    }
+  };
+
+  const handleAmbientVolume = (vol: number) => {
+    setAmbientVolume(vol);
+    ambientSoundEngine.setVolume(vol);
+  };
+
+  // 모달이 닫히거나 언마운트될 때 백색소음 자동 정지
+  useEffect(() => {
+    if (!visible) {
+      ambientSoundEngine.stop();
+      setAmbientType('off');
+    }
+    return () => {
+      ambientSoundEngine.stop();
+    };
+  }, [visible]);
 
   const startTimeRef = useRef<Date | null>(null);
   const soundEnabledRef = useRef(soundEnabled);
@@ -300,6 +328,75 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
             </TouchableOpacity>
           </View>
 
+          {/* 백색소음(Ambient Sound) 믹서 */}
+          <View style={styles.ambientBox}>
+            <View style={styles.ambientHeader}>
+              <View style={styles.ambientTitleRow}>
+                <Headphones size={14} color={THEME.inkSecondary} strokeWidth={2} />
+                <Text style={styles.ambientTitle}>집중 배경음 (Ambient)</Text>
+              </View>
+              {ambientType !== 'off' && (
+                <View style={styles.volumeRow}>
+                  {(
+                    [
+                      { v: 0.12, label: '약' },
+                      { v: 0.25, label: '중' },
+                      { v: 0.45, label: '강' },
+                    ] as const
+                  ).map(lv => (
+                    <TouchableOpacity
+                      key={lv.label}
+                      style={[
+                        styles.volChip,
+                        ambientVolume === lv.v && styles.volChipActive,
+                      ]}
+                      onPress={() => handleAmbientVolume(lv.v)}
+                      activeOpacity={0.75}
+                    >
+                      <Text
+                        style={[
+                          styles.volChipText,
+                          ambientVolume === lv.v && styles.volChipTextActive,
+                        ]}
+                      >
+                        {lv.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </View>
+            <View style={styles.ambientChipRow}>
+              {(
+                [
+                  { key: 'off', label: '끄기' },
+                  { key: 'rain', label: '빗소리' },
+                  { key: 'library', label: '도서관' },
+                  { key: 'cafe', label: '카페' },
+                ] as const
+              ).map(item => (
+                <TouchableOpacity
+                  key={item.key}
+                  style={[
+                    styles.ambientChip,
+                    ambientType === item.key && styles.ambientChipActive,
+                  ]}
+                  onPress={() => handleSelectAmbient(item.key)}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.ambientChipText,
+                      ambientType === item.key && styles.ambientChipTextActive,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
           {taskId && (
             <TouchableOpacity
               style={styles.checkRow}
@@ -419,6 +516,50 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   playBtnText: { fontSize: 14, fontWeight: '600', color: '#FFFFFF' },
+  ambientBox: {
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+    gap: 10,
+  },
+  ambientHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  ambientTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ambientTitle: { fontSize: 12, fontWeight: '700', color: THEME.inkSecondary },
+  volumeRow: { flexDirection: 'row', gap: 4 },
+  volChip: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  volChipActive: { backgroundColor: THEME.accent, borderColor: THEME.accent },
+  volChipText: { fontSize: 10.5, fontWeight: '600', color: THEME.inkMuted },
+  volChipTextActive: { color: '#FFFFFF' },
+  ambientChipRow: { flexDirection: 'row', gap: 6 },
+  ambientChip: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    alignItems: 'center',
+  },
+  ambientChipActive: {
+    backgroundColor: THEME.accentSoft,
+    borderColor: THEME.accentBorder,
+  },
+  ambientChipText: { fontSize: 12, fontWeight: '600', color: THEME.inkMuted },
+  ambientChipTextActive: { color: THEME.accentText, fontWeight: '700' },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
   checkbox: {
     width: 18,
