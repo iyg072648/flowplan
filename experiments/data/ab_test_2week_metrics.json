@@ -1,0 +1,291 @@
+{
+  "experimentId": "hero_cta_experiment_v1",
+  "period": {
+    "startDate": "2026-11-24",
+    "endDate": "2026-12-07",
+    "durationDays": 14
+  },
+  "personaCount": 10,
+  "variants": {
+    "A": {
+      "label": "Control (\"뽀모도로 시작\" · 차콜 버튼)",
+      "exposures": 551,
+      "conversions": 190,
+      "ctrPercent": 34.48,
+      "completedSessions": 160,
+      "sessionCompletionRatePercent": 84.21,
+      "avgFocusedMinutesPerSession": 37.2
+    },
+    "B": {
+      "label": "Treatment (\"25분 바로 집중하기\" · 포레스트 그린 버튼)",
+      "exposures": 584,
+      "conversions": 270,
+      "ctrPercent": 46.23,
+      "completedSessions": 225,
+      "sessionCompletionRatePercent": 83.33,
+      "avgFocusedMinutesPerSession": 36.6
+    }
+  },
+  "comparison": {
+    "absoluteCtrDiffPercent": 11.75,
+    "relativeCtrLiftPercent": 34.08,
+    "zScore": 4.03,
+    "pValue": 0.0001,
+    "isStatisticallySignificant": true
+  },
+  "decision": "PERSEVERE",
+  "dailyMetrics": [
+    {
+      "day": 1,
+      "date": "2026-11-24",
+      "variantA": {
+        "exposures": 40,
+        "conversions": 23,
+        "ctrPercent": 57.5,
+        "completedSessions": 18,
+        "avgFocusedMinutes": 36.9
+      },
+      "variantB": {
+        "exposures": 45,
+        "conversions": 20,
+        "ctrPercent": 44.44,
+        "completedSessions": 16,
+        "avgFocusedMinutes": 34.3
+      }
+    },
+    {
+      "day": 2,
+      "date": "2026-11-25",
+      "variantA": {
+        "exposures": 46,
+        "conversions": 15,
+        "ctrPercent": 32.61,
+        "completedSessions": 14,
+        "avgFocusedMinutes": 33.4
+      },
+      "variantB": {
+        "exposures": 43,
+        "conversions": 20,
+        "ctrPercent": 46.51,
+        "completedSessions": 15,
+        "avgFocusedMinutes": 33.6
+      }
+    },
+    {
+      "day": 3,
+      "date": "2026-11-26",
+      "variantA": {
+        "exposures": 43,
+        "conversions": 16,
+        "ctrPercent": 37.21,
+        "completedSessions": 14,
+        "avgFocusedMinutes": 40.3
+      },
+      "variantB": {
+        "exposures": 42,
+        "conversions": 18,
+        "ctrPercent": 42.86,
+        "completedSessions": 14,
+        "avgFocusedMinutes": 38
+      }
+    },
+    {
+      "day": 4,
+      "date": "2026-11-27",
+      "variantA": {
+        "exposures": 49,
+        "conversions": 20,
+        "ctrPercent": 40.82,
+        "completedSessions": 15,
+        "avgFocusedMinutes": 34.7
+      },
+      "variantB": {
+        "exposures": 41,
+        "conversions": 21,
+        "ctrPercent": 51.22,
+        "completedSessions": 15,
+        "avgFocusedMinutes": 36.1
+      }
+    },
+    {
+      "day": 5,
+      "date": "2026-11-28",
+      "variantA": {
+        "exposures": 44,
+        "conversions": 8,
+        "ctrPercent": 18.18,
+        "completedSessions": 7,
+        "avgFocusedMinutes": 37.4
+      },
+      "variantB": {
+        "exposures": 43,
+        "conversions": 23,
+        "ctrPercent": 53.49,
+        "completedSessions": 22,
+        "avgFocusedMinutes": 39.4
+      }
+    },
+    {
+      "day": 6,
+      "date": "2026-11-29",
+      "variantA": {
+        "exposures": 33,
+        "conversions": 7,
+        "ctrPercent": 21.21,
+        "completedSessions": 5,
+        "avgFocusedMinutes": 35
+      },
+      "variantB": {
+        "exposures": 43,
+        "conversions": 12,
+        "ctrPercent": 27.91,
+        "completedSessions": 9,
+        "avgFocusedMinutes": 38.9
+      }
+    },
+    {
+      "day": 7,
+      "date": "2026-11-30",
+      "variantA": {
+        "exposures": 41,
+        "conversions": 17,
+        "ctrPercent": 41.46,
+        "completedSessions": 13,
+        "avgFocusedMinutes": 39.5
+      },
+      "variantB": {
+        "exposures": 41,
+        "conversions": 22,
+        "ctrPercent": 53.66,
+        "completedSessions": 19,
+        "avgFocusedMinutes": 38.6
+      }
+    },
+    {
+      "day": 8,
+      "date": "2026-12-01",
+      "variantA": {
+        "exposures": 38,
+        "conversions": 11,
+        "ctrPercent": 28.95,
+        "completedSessions": 9,
+        "avgFocusedMinutes": 40.4
+      },
+      "variantB": {
+        "exposures": 38,
+        "conversions": 20,
+        "ctrPercent": 52.63,
+        "completedSessions": 16,
+        "avgFocusedMinutes": 38.1
+      }
+    },
+    {
+      "day": 9,
+      "date": "2026-12-02",
+      "variantA": {
+        "exposures": 36,
+        "conversions": 14,
+        "ctrPercent": 38.89,
+        "completedSessions": 13,
+        "avgFocusedMinutes": 39.7
+      },
+      "variantB": {
+        "exposures": 40,
+        "conversions": 17,
+        "ctrPercent": 42.5,
+        "completedSessions": 13,
+        "avgFocusedMinutes": 33.9
+      }
+    },
+    {
+      "day": 10,
+      "date": "2026-12-03",
+      "variantA": {
+        "exposures": 40,
+        "conversions": 15,
+        "ctrPercent": 37.5,
+        "completedSessions": 14,
+        "avgFocusedMinutes": 36.5
+      },
+      "variantB": {
+        "exposures": 41,
+        "conversions": 18,
+        "ctrPercent": 43.9,
+        "completedSessions": 14,
+        "avgFocusedMinutes": 39.1
+      }
+    },
+    {
+      "day": 11,
+      "date": "2026-12-04",
+      "variantA": {
+        "exposures": 32,
+        "conversions": 10,
+        "ctrPercent": 31.25,
+        "completedSessions": 8,
+        "avgFocusedMinutes": 38.3
+      },
+      "variantB": {
+        "exposures": 43,
+        "conversions": 18,
+        "ctrPercent": 41.86,
+        "completedSessions": 15,
+        "avgFocusedMinutes": 34.5
+      }
+    },
+    {
+      "day": 12,
+      "date": "2026-12-05",
+      "variantA": {
+        "exposures": 36,
+        "conversions": 11,
+        "ctrPercent": 30.56,
+        "completedSessions": 11,
+        "avgFocusedMinutes": 39.6
+      },
+      "variantB": {
+        "exposures": 43,
+        "conversions": 17,
+        "ctrPercent": 39.53,
+        "completedSessions": 15,
+        "avgFocusedMinutes": 34.4
+      }
+    },
+    {
+      "day": 13,
+      "date": "2026-12-06",
+      "variantA": {
+        "exposures": 41,
+        "conversions": 12,
+        "ctrPercent": 29.27,
+        "completedSessions": 10,
+        "avgFocusedMinutes": 34.9
+      },
+      "variantB": {
+        "exposures": 41,
+        "conversions": 19,
+        "ctrPercent": 46.34,
+        "completedSessions": 18,
+        "avgFocusedMinutes": 37.2
+      }
+    },
+    {
+      "day": 14,
+      "date": "2026-12-07",
+      "variantA": {
+        "exposures": 32,
+        "conversions": 11,
+        "ctrPercent": 34.38,
+        "completedSessions": 9,
+        "avgFocusedMinutes": 34.1
+      },
+      "variantB": {
+        "exposures": 40,
+        "conversions": 25,
+        "ctrPercent": 62.5,
+        "completedSessions": 24,
+        "avgFocusedMinutes": 35.8
+      }
+    }
+  ]
+}

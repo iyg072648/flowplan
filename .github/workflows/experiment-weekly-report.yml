@@ -1,0 +1,133 @@
+name: Experiment Metrics & Weekly Reporting Automation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'experiments/**'
+      - 'docs/Experiment_Pivot_Persevere_Decision.md'
+      - '.github/workflows/experiment-weekly-report.yml'
+  schedule:
+    # 매주 월요일 09:30 KST (00:30 UTC) 주간 실험 리포트 자동 생성
+    - cron: '30 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  collect-and-report:
+    name: 📊 Collect Experiment Metrics & Weekly Issue Report
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+
+      - name: 🧪 Run 10-Persona & 2-Week A/B Experiment Aggregation
+        run: |
+          node experiments/run_persona_ab_experiment.mjs
+
+      - name: 📝 Generate Weekly Experiment Markdown Report
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const metrics = JSON.parse(fs.readFileSync('experiments/data/ab_test_2week_metrics.json', 'utf8'));
+          const feedbacks = JSON.parse(fs.readFileSync('experiments/data/persona_feedback_10.json', 'utf8'));
+
+          const avgSatisfaction = (
+            feedbacks.reduce((s, f) => s + f.satisfactionScore, 0) / feedbacks.length
+          ).toFixed(2);
+
+          const md = [
+            `# 📊 [주간 실험 리포트] ${metrics.experimentId} (${metrics.period.startDate} ~ ${metrics.period.endDate})`,
+            '',
+            `> **최종 판정**: **${metrics.decision}** | **참여 페르소나**: ${metrics.personaCount}명 (평균 만족도 ${avgSatisfaction}/5.0) | **p-value**: \`${metrics.comparison.pValue}\``,
+            '',
+            '## 1. 2주 A/B 테스트 핵심 지표 요약',
+            '| 지표 | Variant A (Control) | Variant B (Treatment) | 변화 |',
+            '| :--- | :---: | :---: | :---: |',
+            `| 노출 수 | ${metrics.variants.A.exposures} | ${metrics.variants.B.exposures} | +${metrics.variants.B.exposures - metrics.variants.A.exposures} |`,
+            `| 클릭 전환 수 | ${metrics.variants.A.conversions} | ${metrics.variants.B.conversions} | +${metrics.variants.B.conversions - metrics.variants.A.conversions} |`,
+            `| **CTA 전환율 (CTR)** | **${metrics.variants.A.ctrPercent}%** | **${metrics.variants.B.ctrPercent}%** | **+${metrics.comparison.absoluteCtrDiffPercent}%p (상대 +${metrics.comparison.relativeCtrLiftPercent}%)** |`,
+            `| 완료 세션 수 | ${metrics.variants.A.completedSessions} | ${metrics.variants.B.completedSessions} | +${metrics.variants.B.completedSessions - metrics.variants.A.completedSessions} |`,
+            `| 세션 완주율 | ${metrics.variants.A.sessionCompletionRatePercent}% | ${metrics.variants.B.sessionCompletionRatePercent}% | ${(metrics.variants.B.sessionCompletionRatePercent - metrics.variants.A.sessionCompletionRatePercent).toFixed(2)}%p |`,
+            '',
+            '## 2. 통계 검정 & 의사결정',
+            `- **Z-Score**: \`${metrics.comparison.zScore}\`, **p-value**: \`${metrics.comparison.pValue}\` (${metrics.comparison.isStatisticallySignificant ? '✅ 통계적 유의성 확보' : '⚠️ 유의성 미달'})`,
+            `- **의사결정**: **${metrics.decision}** — 상세 결정 기록은 \`docs/Experiment_Pivot_Persevere_Decision.md\`를 참고하세요.`,
+            '',
+            '## 3. 10명 LLM 페르소나 주요 피드백 요약',
+            ...feedbacks.map(f => `- **${f.name} (${f.role})** [Variant ${f.assignedVariant}, ★${f.satisfactionScore}]: ${f.qualitativeFeedback}`),
+            '',
+            '---',
+            '*이 리포트는 `.github/workflows/experiment-weekly-report.yml`에 의해 자동 수집·발행되었습니다.*',
+          ].join('\n');
+
+          fs.writeFileSync('experiments/data/weekly_experiment_report.md', md, 'utf8');
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
+          }
+          EOF
+
+      - name: 📤 Upload Experiment Data & Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: experiment-2week-report
+          path: experiments/data/
+          retention-days: 30
+
+      - name: 🎫 Create or Update Weekly Experiment Report Issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('experiments/data/weekly_experiment_report.md', 'utf8');
+            const title = '📊 [실험 자동 리포트] hero_cta_experiment_v1 2주 A/B 테스트 및 10명 페르소나 평가';
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: 'experiment' });
+            } catch {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: 'experiment',
+                color: '0e8a16',
+                description: 'Feature Flag A/B 테스트 실험 백로그 및 자동 리포트',
+              });
+            }
+
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: 'experiment',
+            });
+
+            const existing = issues.find(i => i.title === title);
+            if (existing) {
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: existing.number,
+                body,
+              });
+              console.log(`✅ Updated experiment report issue #${existing.number}`);
+            } else {
+              const { data: created } = await github.rest.issues.create({
+                owner,
+                repo,
+                title,
+                body,
+                labels: ['experiment'],
+              });
+              console.log(`✅ Created experiment report issue #${created.number}`);
+            }

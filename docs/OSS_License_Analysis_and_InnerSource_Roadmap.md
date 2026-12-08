@@ -63,3 +63,20 @@ flowchart LR
 ### Phase 4: Inner Source 성숙 및 외부 OSS 환원 (7개월 이후)
 - **Open Source First 문화**: 사내에서 보안·품질 검증이 완료된 범용 유틸리티(예: 적응형 스케줄러, Feature Flag SDK)는 사내 라이선스 컴플라이언스 검토(SBOM/의존성 스캔) 후 외부 GitHub 오픈소스로 공개.
 - **사내 커뮤니티 정례화**: 분기별 InnerSource 데모 데이 및 우수 기여자 포상 운영을 통해 지속 가능한 협업 문화 정착.
+
+---
+
+## 4. Inner Source 내 AI 활용 및 거버넌스 명시 (AI-Assisted Inner Source)
+
+조직 내부에 Inner Source를 도입할 때 생성형 AI(LLM 코딩 어시스턴트, AI 코드 리뷰, AI 페르소나 시뮬레이션)를 안전하고 투명하게 활용하기 위한 원칙을 명시합니다.
+
+1. **AI 기여 투명성 및 출처 명시 (AI Attribution)**
+   - AI 도구를 활용해 생성·리팩토링한 코드, 테스트, 문서는 PR 본문 또는 커밋 트레일러에 AI 보조 활용 여부를 명시하며, 최종 코드 품질과 라이선스 준수 책임은 제출자(Human-in-the-Loop)가 집니다.
+2. **보안 및 데이터 유출 방지 (Zero Leakage)**
+   - 사내 기밀 코드, API 키, 개인정보(PII)를 외부 공용 LLM에 입력하지 않으며, 사내 승인된 엔터프라이즈 AI 엔드포인트(데이터 학습 미사용 정책)만 사용합니다.
+   - 모든 AI 보조 PR은 자동화된 품질 게이트(Jest 80%+ 커버리지, Playwright E2E, `npm audit`/Snyk 보안 스캔)를 필수로 통과해야 머지할 수 있습니다.
+3. **AI 자산(프롬프트·평가셋)의 Inner Source 공유**
+   - `docs/AI_Prompt_Strategy.md`와 LLM 페르소나 평가 시나리오(`experiments/personas.json`) 등 검증된 AI 프롬프트 및 평가 파이프라인도 코드와 동일하게 버전 관리·PR 리뷰를 거쳐 전사 자산으로 공유합니다.
+4. **AI 생성 코드의 라이선스 컴플라이언스**
+   - AI가 제안한 코드 스니펫에 타 오픈소스(특히 GPL 계열) 라이선스 충돌 소지가 없는지 의존성·라이선스 스캔을 통해 사전 점검합니다.
+
