@@ -39,6 +39,6 @@ test.describe('FlowPlan 핵심 사용자 여정 E2E 시나리오', () => {
     // 6. 학습 통계 화면에서 목표 진행률 반영 확인
     await page.getByText('학습 통계').first().click();
     await expect(page.getByText('정보처리기사 완독')).toBeVisible();
-    await expect(page.getByText('50%')).toBeVisible();
+    await expect(page.getByText('50%', { exact: true }).first()).toBeVisible();
   });
 });
