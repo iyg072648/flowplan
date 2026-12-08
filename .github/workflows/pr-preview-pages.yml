@@ -1,0 +1,123 @@
+name: PR Preview Deployment (GitHub Pages)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches:
+      - main
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/pr-preview-pages.yml'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: 'pr-preview-${{ github.event.pull_request.number }}'
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    name: 🔍 Deploy PR Preview
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 📦 Install Dependencies
+        working-directory: frontend
+        run: npm ci || npm install
+
+      - name: 🏗️ Build Frontend for PR Preview
+        working-directory: frontend
+        run: npm run build
+
+      - name: 📄 Prepare Preview Files
+        run: |
+          cp frontend/dist/index.html frontend/dist/404.html
+          touch frontend/dist/.nojekyll
+
+      - name: 🚀 Publish PR Preview to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./frontend/dist
+          publish_branch: gh-pages
+          destination_dir: pr-preview/pr-${{ github.event.pull_request.number }}
+          keep_files: true
+          commit_message: 'chore(preview): deploy PR #${{ github.event.pull_request.number }} preview'
+
+      - name: 💬 Comment Preview URL on PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = context.payload.pull_request.number;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const previewUrl = `https://${owner}.github.io/${repo}/pr-preview/pr-${prNumber}/`;
+            const marker = '<!-- flowplan-pr-preview -->';
+            const body = [
+              marker,
+              `### 🚀 PR #${prNumber} 프론트엔드 프리뷰 배포 완료`,
+              '',
+              `- **프리뷰 URL**: ${previewUrl}`,
+              `- **반영 커밋**: \`${context.payload.pull_request.head.sha.slice(0, 7)}\``,
+              '- PR이 머지되거나 닫히면 이 프리뷰 환경은 자동으로 정리됩니다.',
+            ].join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner,
+              repo,
+              issue_number: prNumber,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: prNumber,
+                body,
+              });
+            }
+
+  cleanup-preview:
+    name: 🧹 Cleanup PR Preview
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🧹 Remove PR Preview Directory from gh-pages
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git gh-pages; then
+            git clone --depth 1 --branch gh-pages https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git gh-pages-dir
+            cd gh-pages-dir
+            TARGET="pr-preview/pr-${{ github.event.pull_request.number }}"
+            if [ -d "$TARGET" ]; then
+              rm -rf "$TARGET"
+              git add -A
+              git commit -m "chore(preview): cleanup PR #${{ github.event.pull_request.number }} preview"
+              git push origin gh-pages
+              echo "✅ Cleaned up $TARGET"
+            else
+              echo "ℹ️ No preview directory found at $TARGET"
+            fi
+          fi
