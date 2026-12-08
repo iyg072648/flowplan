@@ -116,10 +116,16 @@ flowplan/
 
 ---
 
-## AI 활용 및 Inner Source 정책 명시
+## AI 활용 명시 (AI Attribution)
 
-- **AI-Assisted Development & Transparency**: 본 프로젝트의 일정 분할 프롬프트 설계(`docs/AI_Prompt_Strategy.md`), 10명 LLM 페르소나 시뮬레이션(`experiments/personas.json`), 코드/테스트 작성 과정에 생성형 AI 도구가 보조적으로 활용되었으며, 모든 변경 사항은 사람(Maintainer)의 검토와 자동화 품질 게이트(Jest 80%+ 커버리지, Playwright E2E, 보안 스캔)를 통과해 반영됩니다.
-- **Inner Source 거버넌스**: 조직 내부 확산 시 사내 민감 정보/시크릿의 외부 LLM 유출을 금지하고, AI가 보조한 코드 및 프롬프트 자산도 표준 PR 리뷰와 라이선스 컴플라이언스 검증을 거쳐 투명하게 공유합니다. (상세 로드맵: [OSS_License_Analysis_and_InnerSource_Roadmap.md](./docs/OSS_License_Analysis_and_InnerSource_Roadmap.md))
+본 프로젝트는 개발 및 실험 과정에서 생성형 AI(LLM)를 보조 도구로 활용했으며, 모든 코드는 개발자의 검토와 CI 자동 검증(Jest 80%+ 커버리지, Playwright E2E, 보안 스캔)을 거쳐 반영되었습니다.
+
+| 활용 영역 | 활용 내용 | 관련 산출물 |
+| :--- | :--- | :--- |
+| **개발 · 테스트 보조** | 기능 구현, UI 리팩토링, Jest 단위 테스트 및 Playwright E2E 작성 보조 | `backend/`, `frontend/` |
+| **AI 프롬프트 설계** | 학습 분량 자동 분할용 프롬프트 엔지니어링 | [`docs/AI_Prompt_Strategy.md`](./docs/AI_Prompt_Strategy.md) |
+| **페르소나 실험** | 서로 다른 학습 패턴을 가진 10명 LLM 페르소나 시나리오 평가 | [`experiments/personas.json`](./experiments/personas.json) |
+| **Inner Source 정책** | 조직 내 AI 보조 코드의 출처 표기·라이선스·보안 가이드라인 반영 | [`docs/OSS_License_Analysis_and_InnerSource_Roadmap.md`](./docs/OSS_License_Analysis_and_InnerSource_Roadmap.md) |
 
 ---
 
