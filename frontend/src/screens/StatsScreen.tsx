@@ -1,6 +1,15 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { Clock, CheckCircle2, Target, TrendingUp, AlertTriangle, PieChart } from 'lucide-react';
+import {
+  Clock,
+  CheckCircle2,
+  Target,
+  TrendingUp,
+  AlertTriangle,
+  PieChart,
+  Grid,
+  Download,
+} from 'lucide-react';
 import {
   GoalItem,
   TaskItem,
@@ -25,6 +34,16 @@ interface StatsScreenProps {
 }
 
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+
+const HEATMAP_LEVEL_COLORS = ['#E7E5E4', '#DCFCE7', '#86EFAC', '#22C55E', '#14532D'];
+
+const getHeatmapLevel = (minutes: number): number => {
+  if (minutes <= 0) return 0;
+  if (minutes < 25) return 1;
+  if (minutes < 60) return 2;
+  if (minutes < 120) return 3;
+  return 4;
+};
 
 const formatHoursMins = (minutes: number): string => {
   const safe = Math.max(0, Math.floor(minutes));
@@ -177,6 +196,43 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({
       }
     }
 
+    // 12주(84일) 학습 잔디 히트맵 데이터 생성 (12열 x 7행, 일~토)
+    const dailyMinutesMap = new Map<string, number>();
+    sessions.forEach(s => {
+      const m = s.focusedMinutes || 0;
+      if (m > 0) dailyMinutesMap.set(s.date, (dailyMinutesMap.get(s.date) || 0) + m);
+    });
+    // 완료된 과제도 최소 15분 활동으로 잔디에 반영 (세션 기록이 없는 날짜)
+    tasks.forEach(t => {
+      if (t.isDone && !dailyMinutesMap.has(t.scheduledDate)) {
+        dailyMinutesMap.set(t.scheduledDate, Math.max(15, t.durationMinutes || 15));
+      }
+    });
+
+    const [ty, tm, td] = todayStr.split('-').map(Number);
+    const todayDow = new Date(ty, tm - 1, td).getDay();
+    const endOfWeekStr = addDaysToDateStr(todayStr, 6 - todayDow);
+    const heatmapWeeks: Array<Array<{ date: string; minutes: number; level: number; isFuture: boolean }>> = [];
+    let activeStudyDays84 = 0;
+
+    for (let w = 11; w >= 0; w--) {
+      const weekCols: Array<{ date: string; minutes: number; level: number; isFuture: boolean }> = [];
+      for (let d = 0; d < 7; d++) {
+        const offset = -(w * 7 + (6 - d));
+        const dStr = addDaysToDateStr(endOfWeekStr, offset);
+        const isFuture = dStr > todayStr;
+        const mins = isFuture ? 0 : dailyMinutesMap.get(dStr) || 0;
+        if (!isFuture && mins > 0) activeStudyDays84 += 1;
+        weekCols.push({
+          date: dStr,
+          minutes: mins,
+          level: isFuture ? 0 : getHeatmapLevel(mins),
+          isFuture,
+        });
+      }
+      heatmapWeeks.push(weekCols);
+    }
+
     return {
       totalFocusedMinutes,
       totalFocusedFormatted: formatHoursMins(totalFocusedMinutes),
@@ -189,11 +245,119 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({
       subjectFocusShares,
       totalAllTimeFocus,
       imbalanceWarning,
+      heatmapWeeks,
+      activeStudyDays84,
       summaryNote,
     };
   }, [period, goals, tasks, sessions, todayStr]);
 
   const [selectedBar, setSelectedBar] = useState<DailyStatItem | null>(null);
+  const [selectedHeatCell, setSelectedHeatCell] = useState<{ date: string; minutes: number } | null>(
+    null
+  );
+
+  const handleDownloadStudyCard = () => {
+    if (typeof document === 'undefined') return;
+    const canvas = document.createElement('canvas');
+    const scale = 2;
+    const width = 800;
+    const height = 440;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.scale(scale, scale);
+
+    // Warm Paper 배경
+    ctx.fillStyle = '#F7F6F3';
+    ctx.fillRect(0, 0, width, height);
+
+    // 외곽 카드 프레임
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#E7E5E4';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(24, 24, width - 48, height - 48, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    // 상단 Forest Green 포인트 바
+    ctx.fillStyle = '#14532D';
+    ctx.beginPath();
+    ctx.roundRect(24, 24, width - 48, 10, [20, 20, 0, 0]);
+    ctx.fill();
+
+    // 헤더 텍스트
+    ctx.fillStyle = '#14532D';
+    ctx.font = '700 13px sans-serif';
+    ctx.fillText('FLOWPLAN · STUDY CERTIFICATE', 56, 72);
+
+    ctx.fillStyle = '#18181B';
+    ctx.font = '800 28px sans-serif';
+    ctx.fillText(`${nickname || 'FlowPlan 학습자'}님의 학습 인증 카드`, 56, 112);
+
+    ctx.fillStyle = '#71717A';
+    ctx.font = '500 14px sans-serif';
+    ctx.fillText(`발급일 ${todayStr} · 최근 12주 활동일 ${stats.activeStudyDays84}일`, 56, 138);
+
+    // 3개 핵심 지표 박스
+    const boxes = [
+      { label: '총 누적 순공 시간', value: formatHoursMins(stats.totalAllTimeFocus) },
+      { label: '완료한 학습 과제', value: `${stats.completedTasksCount} / ${stats.totalTasksCount}개` },
+      { label: '전체 목표 달성률', value: `${stats.achievementRate}%` },
+    ];
+    boxes.forEach((b, i) => {
+      const bx = 56 + i * 234;
+      const by = 166;
+      ctx.fillStyle = '#F7F6F3';
+      ctx.strokeStyle = '#E7E5E4';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, 218, 86, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#71717A';
+      ctx.font = '600 12px sans-serif';
+      ctx.fillText(b.label, bx + 16, by + 30);
+
+      ctx.fillStyle = i === 2 ? '#14532D' : '#18181B';
+      ctx.font = '800 22px sans-serif';
+      ctx.fillText(b.value, bx + 16, by + 64);
+    });
+
+    // 12주 학습 잔디 미니맵 렌더링
+    ctx.fillStyle = '#52525B';
+    ctx.font = '700 12px sans-serif';
+    ctx.fillText('최근 12주 학습 잔디 (Study Contribution)', 56, 286);
+
+    const cellSize = 14;
+    const cellGap = 5;
+    stats.heatmapWeeks.forEach((week, wIdx) => {
+      week.forEach((day, dIdx) => {
+        const cx = 56 + wIdx * (cellSize + cellGap);
+        const cy = 298 + dIdx * (cellSize + cellGap);
+        ctx.fillStyle = day.isFuture ? '#F4F4F5' : HEATMAP_LEVEL_COLORS[day.level];
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cellSize, cellSize, 3);
+        ctx.fill();
+      });
+    });
+
+    // 우측 하단 워터마크
+    ctx.fillStyle = '#14532D';
+    ctx.font = '700 14px sans-serif';
+    ctx.fillText('FlowPlan', 666, 366);
+    ctx.fillStyle = '#71717A';
+    ctx.font = '500 12px sans-serif';
+    ctx.fillText('Steady Daily Study', 626, 386);
+
+    const link = document.createElement('a');
+    link.download = `flowplan-study-card-${todayStr}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  };
 
   useEffect(() => {
     const peak =
@@ -427,6 +591,72 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({
         )}
       </View>
 
+      {/* 12주 학습 잔디 히트맵 & 공부 인증 카드 PNG 다운로드 */}
+      <View style={styles.card}>
+        <View style={styles.chartHeader}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <Grid size={16} color={THEME.accent} strokeWidth={2} />
+            <Text style={styles.chartTitle}>12주 학습 잔디</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.downloadCardBtn}
+            onPress={handleDownloadStudyCard}
+            activeOpacity={0.8}
+          >
+            <Download size={13} color={THEME.accentText} strokeWidth={2.2} />
+            <Text style={styles.downloadCardBtnText}>공부 인증 카드 (PNG)</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.heatmapScrollWrap}>
+          <View style={styles.heatmapDayLabels}>
+            {DAY_NAMES.map((d, idx) => (
+              <Text key={d} style={styles.heatmapDayLabel}>
+                {idx % 2 === 1 ? d : ''}
+              </Text>
+            ))}
+          </View>
+          <View style={styles.heatmapGrid}>
+            {stats.heatmapWeeks.map((week, wIdx) => (
+              <View key={`wk-${wIdx}`} style={styles.heatmapCol}>
+                {week.map(cell => (
+                  <TouchableOpacity
+                    key={cell.date}
+                    disabled={cell.isFuture}
+                    onPress={() => setSelectedHeatCell({ date: cell.date, minutes: cell.minutes })}
+                    activeOpacity={0.75}
+                    style={[
+                      styles.heatmapCell,
+                      {
+                        backgroundColor: cell.isFuture
+                          ? '#F4F4F5'
+                          : HEATMAP_LEVEL_COLORS[cell.level],
+                      },
+                      selectedHeatCell?.date === cell.date && styles.heatmapCellSelected,
+                    ]}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.heatmapFooter}>
+          <Text style={styles.heatmapCaption}>
+            {selectedHeatCell
+              ? `${selectedHeatCell.date} · ${selectedHeatCell.minutes}분 학습`
+              : `최근 12주 동안 ${stats.activeStudyDays84}일 학습 기록`}
+          </Text>
+          <View style={styles.heatmapLegend}>
+            <Text style={styles.heatmapLegendText}>적음</Text>
+            {HEATMAP_LEVEL_COLORS.map((color, idx) => (
+              <View key={idx} style={[styles.heatmapLegendDot, { backgroundColor: color }]} />
+            ))}
+            <Text style={styles.heatmapLegendText}>많음</Text>
+          </View>
+        </View>
+      </View>
+
       <View style={styles.summaryNoteCard}>
         <View style={styles.noteHeader}>
           <TrendingUp size={16} color={THEME.accent} strokeWidth={2} />
@@ -596,6 +826,47 @@ const styles = StyleSheet.create({
   },
   shareName: { fontSize: 13, fontWeight: '600', color: THEME.ink, flex: 1 },
   shareValue: { fontSize: 12.5, fontWeight: '700', color: THEME.inkSecondary },
+  downloadCardBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: THEME.accentSoft,
+    borderWidth: 1,
+    borderColor: THEME.accentBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  downloadCardBtnText: { fontSize: 11.5, fontWeight: '700', color: THEME.accentText },
+  heatmapScrollWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  heatmapDayLabels: { justifyContent: 'space-between', height: 112, paddingVertical: 2 },
+  heatmapDayLabel: { fontSize: 10, color: THEME.inkMuted, height: 14, lineHeight: 14 },
+  heatmapGrid: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
+  heatmapCol: { flex: 1, gap: 4 },
+  heatmapCell: {
+    width: '100%',
+    aspectRatio: 1,
+    maxWidth: 16,
+    maxHeight: 16,
+    borderRadius: 3,
+  },
+  heatmapCellSelected: { borderWidth: 1.5, borderColor: THEME.ink },
+  heatmapFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  heatmapCaption: { fontSize: 11.5, color: THEME.inkSecondary, fontWeight: '600' },
+  heatmapLegend: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  heatmapLegendText: { fontSize: 10.5, color: THEME.inkMuted },
+  heatmapLegendDot: { width: 10, height: 10, borderRadius: 2.5 },
   summaryNoteCard: {
     backgroundColor: THEME.accentSoft,
     borderWidth: 1,

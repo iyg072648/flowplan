@@ -22,6 +22,9 @@ export interface TaskItem {
   goalColor: string;
   title: string;
   description?: string;
+  memo?: string;
+  referenceUrl?: string;
+  reviewCreated?: boolean;
   durationMinutes: number;
   scheduledDate: string; // YYYY-MM-DD
   isDone: boolean;

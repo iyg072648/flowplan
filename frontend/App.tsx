@@ -30,6 +30,7 @@ import { MyPageScreen } from './src/screens/MyPageScreen';
 import { OverloadResolutionModal } from './src/components/OverloadResolutionModal';
 import { CommandPaletteModal, CommandAction } from './src/components/CommandPaletteModal';
 import { PomodoroTimerModal } from './src/components/PomodoroTimerModal';
+import { TaskDetailModal } from './src/components/TaskDetailModal';
 import {
   FlowPlanState,
   GoalItem,
@@ -39,6 +40,7 @@ import {
   RescheduleMode,
   GOAL_COLORS,
   getTodayDateStr,
+  addDaysToDateStr,
   loadFlowPlanState,
   saveFlowPlanState,
   analyzeRescheduleOverload,
@@ -57,6 +59,7 @@ export default function App() {
   const [overloadPreview, setOverloadPreview] = useState<OverloadPreview | null>(null);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isQuickTimerOpen, setIsQuickTimerOpen] = useState(false);
+  const [detailTask, setDetailTask] = useState<TaskItem | null>(null);
 
   // 상태 변경 시 브라우저 localStorage에 자동 영속 저장
   useEffect(() => {
@@ -207,6 +210,56 @@ export default function App() {
       ...prev,
       tasks: prev.tasks.filter(t => t.id !== taskId),
     }));
+  };
+
+  const handleUpdateTaskMeta = (taskId: string, memo: string, referenceUrl: string) => {
+    const cleanMemo = memo.trim();
+    const cleanUrl = referenceUrl.trim();
+    setState(prev => ({
+      ...prev,
+      tasks: prev.tasks.map(t =>
+        t.id === taskId ? { ...t, memo: cleanMemo, referenceUrl: cleanUrl } : t
+      ),
+    }));
+    setDetailTask(prev =>
+      prev && prev.id === taskId ? { ...prev, memo: cleanMemo, referenceUrl: cleanUrl } : prev
+    );
+  };
+
+  const handleCreateEbbinghausReviews = (task: TaskItem) => {
+    const today = getTodayDateStr();
+    const baseDate = task.scheduledDate >= today ? task.scheduledDate : today;
+    const reviewMinutes = Math.max(15, Math.round(task.durationMinutes * 0.5));
+    const intervals = [1, 3, 7];
+    const nowTs = Date.now();
+
+    const reviewTasks: TaskItem[] = intervals.map((days, idx) => ({
+      id: `task_rev_${nowTs}_${idx}`,
+      goalId: task.goalId,
+      goalName: task.goalName,
+      goalColor: task.goalColor,
+      title: `[복습 ${days}일차] ${task.title}`,
+      description: `에빙하우스 망각곡선 기반 자동 생성 복습 (${task.scheduledDate} 원학습)`,
+      durationMinutes: reviewMinutes,
+      scheduledDate: addDaysToDateStr(baseDate, days),
+      isDone: false,
+      memo: task.memo,
+      referenceUrl: task.referenceUrl,
+    }));
+
+    setState(prev => ({
+      ...prev,
+      tasks: [
+        ...prev.tasks.map(t => (t.id === task.id ? { ...t, reviewCreated: true } : t)),
+        ...reviewTasks,
+      ],
+    }));
+    setDetailTask(prev => (prev && prev.id === task.id ? { ...prev, reviewCreated: true } : prev));
+    alert(
+      `에빙하우스 복습 일정 3개가 캘린더에 등록되었습니다.\n(${intervals
+        .map(d => `${d}일차: ${addDaysToDateStr(baseDate, d)}`)
+        .join(', ')})`
+    );
   };
 
   const applyRescheduleMode = (mode: RescheduleMode) => {
@@ -392,9 +445,11 @@ export default function App() {
             nickname={nickname}
             targetExam={targetExam}
             accessToken={token}
+            goals={state.goals}
             tasks={state.tasks}
             sessions={state.sessions}
             onToggleTask={handleToggleTask}
+            onOpenTaskDetail={setDetailTask}
             onRescheduleDelayed={handleRescheduleDelayed}
             onRecordSession={handleRecordSession}
             onNavigateToCalendar={() => setActiveTab('CALENDAR')}
@@ -409,6 +464,7 @@ export default function App() {
             targetExam={targetExam}
             tasks={state.tasks}
             onToggleTask={handleToggleTask}
+            onOpenTaskDetail={setDetailTask}
             onAddQuickTask={handleAddQuickTask}
             onDeleteTask={handleDeleteTask}
             onRescheduleDelayed={handleRescheduleDelayed}
@@ -670,6 +726,13 @@ export default function App() {
             })
           }
         />
+        <TaskDetailModal
+          visible={Boolean(detailTask)}
+          task={detailTask}
+          onClose={() => setDetailTask(null)}
+          onSaveMeta={handleUpdateTaskMeta}
+          onCreateReviews={handleCreateEbbinghausReviews}
+        />
       </View>
     );
   }
@@ -851,6 +914,13 @@ export default function App() {
             endTime: endIso || new Date().toISOString(),
           })
         }
+      />
+      <TaskDetailModal
+        visible={Boolean(detailTask)}
+        task={detailTask}
+        onClose={() => setDetailTask(null)}
+        onSaveMeta={handleUpdateTaskMeta}
+        onCreateReviews={handleCreateEbbinghausReviews}
       />
     </View>
   );

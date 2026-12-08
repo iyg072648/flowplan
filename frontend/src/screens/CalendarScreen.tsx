@@ -14,6 +14,7 @@ import {
   Check,
   Clock,
   Trash2,
+  FileText,
 } from 'lucide-react';
 import { TaskItem, getTodayDateStr } from '../store/flowPlanStore';
 import { THEME } from '../theme/tokens';
@@ -24,6 +25,7 @@ interface CalendarScreenProps {
   targetExam: string;
   tasks: TaskItem[];
   onToggleTask: (taskId: string) => void;
+  onOpenTaskDetail?: (task: TaskItem) => void;
   onAddQuickTask: (title: string, scheduledDate: string, durationMinutes: number) => void;
   onDeleteTask: (taskId: string) => void;
   onRescheduleDelayed: () => number;
@@ -33,6 +35,7 @@ interface CalendarScreenProps {
 export const CalendarScreen: React.FC<CalendarScreenProps> = ({
   tasks,
   onToggleTask,
+  onOpenTaskDetail,
   onAddQuickTask,
   onDeleteTask,
   onRescheduleDelayed,
@@ -261,8 +264,31 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
                       <Text style={styles.goalNameText}>{task.goalName}</Text>
                       <Text style={styles.metaSeparator}>·</Text>
                       <Text style={styles.durationText}>{task.durationMinutes}분</Text>
+                      {(task.memo || task.referenceUrl) && (
+                        <>
+                          <Text style={styles.metaSeparator}>·</Text>
+                          <Text style={styles.memoBadgeText}>메모</Text>
+                        </>
+                      )}
                     </View>
                   </View>
+
+                  {onOpenTaskDetail && (
+                    <TouchableOpacity
+                      onPress={() => onOpenTaskDetail(task)}
+                      style={[
+                        styles.detailBtn,
+                        (task.memo || task.referenceUrl) && styles.detailBtnActive,
+                      ]}
+                      activeOpacity={0.7}
+                    >
+                      <FileText
+                        size={14}
+                        color={task.memo || task.referenceUrl ? THEME.accent : THEME.inkSubtle}
+                        strokeWidth={2}
+                      />
+                    </TouchableOpacity>
+                  )}
 
                   <TouchableOpacity
                     onPress={() => onDeleteTask(task.id)}
@@ -475,6 +501,21 @@ const styles = StyleSheet.create({
   goalNameText: { fontSize: 12, color: THEME.inkSecondary },
   metaSeparator: { fontSize: 12, color: THEME.inkSubtle, marginHorizontal: 6 },
   durationText: { fontSize: 12, color: THEME.inkMuted },
+  memoBadgeText: { fontSize: 11, fontWeight: '700', color: THEME.accentText },
+  detailBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  detailBtnActive: {
+    backgroundColor: THEME.accentSoft,
+    borderColor: THEME.accentBorder,
+  },
   deleteBtn: { padding: 6 },
   taskDivider: { height: 1, backgroundColor: THEME.border },
 });

@@ -17,9 +17,13 @@ import {
   Plus,
   Flame,
   Compass,
+  FileText,
+  Target,
+  Sparkles,
 } from 'lucide-react';
 import { PomodoroTimerModal } from '../components/PomodoroTimerModal';
 import {
+  GoalItem,
   TaskItem,
   StudySessionItem,
   getTodayDateStr,
@@ -37,9 +41,11 @@ interface HomeScreenProps {
   nickname: string;
   targetExam: string;
   accessToken?: string;
+  goals?: GoalItem[];
   tasks: TaskItem[];
   sessions: StudySessionItem[];
   onToggleTask: (taskId: string) => void;
+  onOpenTaskDetail?: (task: TaskItem) => void;
   onRescheduleDelayed: () => number;
   onRecordSession: (payload: {
     focusedMinutes: number;
@@ -54,13 +60,23 @@ interface HomeScreenProps {
 
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
+const diffDaysBetween = (fromStr: string, toStr: string): number => {
+  const [fy, fm, fd] = fromStr.split('-').map(Number);
+  const [ty, tm, td] = toStr.split('-').map(Number);
+  const fromUtc = Date.UTC(fy, fm - 1, fd);
+  const toUtc = Date.UTC(ty, tm - 1, td);
+  return Math.round((toUtc - fromUtc) / (1000 * 60 * 60 * 24));
+};
+
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   nickname,
   targetExam,
   accessToken,
+  goals = [],
   tasks,
   sessions,
   onToggleTask,
+  onOpenTaskDetail,
   onRescheduleDelayed,
   onRecordSession,
   onNavigateToCalendar,
@@ -193,6 +209,139 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const completedCount = todayTasks.filter(t => t.isDone).length;
   const totalCount = todayTasks.length;
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+  // D-Day 카운트다운 · 지연 위험도 · 오늘의 최우선 집중 추천 계산
+  const { focusGoalInsight, topRecommendedTask } = useMemo(() => {
+    const activeGoals = goals
+      .map(g => {
+        const gTasks = tasks.filter(t => t.goalId === g.id);
+        const pendingTasks = gTasks.filter(t => !t.isDone);
+        const remainingMinutes = pendingTasks.reduce((sum, t) => sum + (t.durationMinutes || 0), 0);
+        const diffDays = diffDaysBetween(todayStr, g.endDate);
+        const availableDays = Math.max(1, diffDays + 1);
+        const requiredDaily = Math.ceil(remainingMinutes / availableDays);
+        const dailyCap = Math.max(15, g.dailyMinutes || 60);
+        const ratio = remainingMinutes > 0 ? requiredDaily / dailyCap : 0;
+
+        let riskLevel: 'SAFE' | 'WARN' | 'DANGER' = 'SAFE';
+        let riskLabel = '안전';
+        if (remainingMinutes > 0 && (diffDays < 0 || ratio > 1.35)) {
+          riskLevel = 'DANGER';
+          riskLabel = '위험';
+        } else if (remainingMinutes > 0 && ratio > 1.0) {
+          riskLevel = 'WARN';
+          riskLabel = '주의';
+        }
+
+        const ddayLabel =
+          diffDays > 0 ? `D-${diffDays}` : diffDays === 0 ? 'D-Day' : `D+${Math.abs(diffDays)}`;
+
+        return {
+          goal: g,
+          diffDays,
+          ddayLabel,
+          pendingCount: pendingTasks.length,
+          remainingMinutes,
+          requiredDaily,
+          riskLevel,
+          riskLabel,
+        };
+      })
+      .sort((a, b) => {
+        if ((a.pendingCount > 0) !== (b.pendingCount > 0)) return a.pendingCount > 0 ? -1 : 1;
+        return a.diffDays - b.diffDays;
+      });
+
+    const pendingAll = tasks
+      .filter(t => !t.isDone)
+      .sort((a, b) => {
+        if (a.scheduledDate !== b.scheduledDate) {
+          return a.scheduledDate < b.scheduledDate ? -1 : 1;
+        }
+        return a.durationMinutes - b.durationMinutes;
+      });
+
+    return {
+      focusGoalInsight: activeGoals[0] || null,
+      topRecommendedTask: pendingAll[0] || null,
+    };
+  }, [goals, tasks, todayStr]);
+
+  const renderDdayAndRecommendationWidget = () => {
+    if (!focusGoalInsight && !topRecommendedTask) return null;
+
+    const riskStyle =
+      focusGoalInsight?.riskLevel === 'DANGER'
+        ? { bg: THEME.dangerBg, border: '#FECACA', text: THEME.dangerText }
+        : focusGoalInsight?.riskLevel === 'WARN'
+        ? { bg: THEME.warnBg, border: THEME.warnBorder, text: THEME.warnText }
+        : { bg: THEME.accentSoft, border: THEME.accentBorder, text: THEME.accentText };
+
+    return (
+      <View style={styles.insightCard}>
+        {focusGoalInsight && (
+          <View style={styles.ddayHeader}>
+            <View style={styles.ddayLeft}>
+              <View style={styles.ddayPill}>
+                <Target size={13} color="#FFFFFF" strokeWidth={2.2} />
+                <Text style={styles.ddayPillText}>{focusGoalInsight.ddayLabel}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.ddayGoalName} numberOfLines={1}>
+                  {focusGoalInsight.goal.name}
+                </Text>
+                <Text style={styles.ddayGoalMeta}>
+                  마감 {focusGoalInsight.goal.endDate} · 잔여 {focusGoalInsight.pendingCount}개 (일 권장{' '}
+                  {focusGoalInsight.requiredDaily}분)
+                </Text>
+              </View>
+            </View>
+            <View
+              style={[
+                styles.riskBadge,
+                { backgroundColor: riskStyle.bg, borderColor: riskStyle.border },
+              ]}
+            >
+              <Text style={[styles.riskBadgeText, { color: riskStyle.text }]}>
+                지연 위험 · {focusGoalInsight.riskLabel}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {topRecommendedTask && (
+          <View style={styles.recommendBox}>
+            <View style={styles.recommendLeft}>
+              <View style={styles.recommendTagRow}>
+                <Sparkles size={12} color={THEME.accent} strokeWidth={2.2} />
+                <Text style={styles.recommendTag}>오늘의 최우선 집중 추천</Text>
+                {topRecommendedTask.scheduledDate < todayStr && (
+                  <Text style={styles.overdueTag}>지연됨</Text>
+                )}
+              </View>
+              <Text style={styles.recommendTitle} numberOfLines={1}>
+                {topRecommendedTask.title}
+              </Text>
+              <Text style={styles.recommendMeta}>
+                {topRecommendedTask.goalName} · {topRecommendedTask.durationMinutes}분 ·{' '}
+                {topRecommendedTask.scheduledDate}
+              </Text>
+            </View>
+            {flags.pomodoro_timer && (
+              <TouchableOpacity
+                style={styles.recommendStartBtn}
+                onPress={() => openTimerForTask(topRecommendedTask)}
+                activeOpacity={0.85}
+              >
+                <Timer size={13} color="#FFFFFF" strokeWidth={2.2} />
+                <Text style={styles.recommendStartBtnText}>바로 집중</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+      </View>
+    );
+  };
 
   const renderFocusHeroCard = () => (
     <View style={[styles.heroCard, isDesktop && styles.heroCardDesktop]}>
@@ -337,8 +486,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <Text style={styles.goalText}>{task.goalName}</Text>
                     <Text style={styles.metaSep}>·</Text>
                     <Text style={styles.durationText}>{task.durationMinutes}분</Text>
+                    {(task.memo || task.referenceUrl) && (
+                      <>
+                        <Text style={styles.metaSep}>·</Text>
+                        <Text style={styles.memoBadgeText}>메모</Text>
+                      </>
+                    )}
                   </View>
                 </View>
+
+                {onOpenTaskDetail && (
+                  <TouchableOpacity
+                    style={[
+                      styles.detailChip,
+                      (task.memo || task.referenceUrl) && styles.detailChipActive,
+                    ]}
+                    onPress={() => onOpenTaskDetail(task)}
+                    activeOpacity={0.75}
+                  >
+                    <FileText
+                      size={13}
+                      color={task.memo || task.referenceUrl ? THEME.accentText : THEME.inkMuted}
+                      strokeWidth={2}
+                    />
+                  </TouchableOpacity>
+                )}
 
                 {flags.pomodoro_timer && (
                   <TouchableOpacity
@@ -455,6 +627,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <View style={styles.desktopGrid}>
           <View style={styles.desktopMainCol}>
             {renderFocusHeroCard()}
+            {renderDdayAndRecommendationWidget()}
             {renderDailyTasksCard()}
           </View>
           <View style={styles.desktopSideCol}>
@@ -466,6 +639,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       ) : (
         <View style={styles.mobileStack}>
           {renderFocusHeroCard()}
+          {renderDdayAndRecommendationWidget()}
           {renderRescheduleBanner()}
           {renderDailyTasksCard()}
           {flags.weekly_streak_widget && renderWeeklySummaryWidget()}
@@ -697,6 +871,91 @@ const styles = StyleSheet.create({
   goalText: { fontSize: 12, color: THEME.inkSecondary, fontWeight: '500' },
   metaSep: { fontSize: 12, color: THEME.inkSubtle, marginHorizontal: 6 },
   durationText: { fontSize: 12, color: THEME.inkMuted },
+  memoBadgeText: { fontSize: 11, fontWeight: '700', color: THEME.accentText },
+  detailChip: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  detailChipActive: {
+    backgroundColor: THEME.accentSoft,
+    borderColor: THEME.accentBorder,
+  },
+  insightCard: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 18,
+    gap: 14,
+  },
+  ddayHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  ddayLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 200 },
+  ddayPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: THEME.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  ddayPillText: { fontSize: 12.5, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.2 },
+  ddayGoalName: { fontSize: 14.5, fontWeight: '700', color: THEME.ink, marginBottom: 2 },
+  ddayGoalMeta: { fontSize: 11.5, color: THEME.inkMuted },
+  riskBadge: {
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  riskBadgeText: { fontSize: 11.5, fontWeight: '700' },
+  recommendBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 12,
+    padding: 13,
+  },
+  recommendLeft: { flex: 1 },
+  recommendTagRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 4 },
+  recommendTag: { fontSize: 11.5, fontWeight: '700', color: THEME.accentText },
+  overdueTag: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: THEME.warnText,
+    backgroundColor: THEME.warnBg,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  recommendTitle: { fontSize: 14, fontWeight: '700', color: THEME.ink, marginBottom: 2 },
+  recommendMeta: { fontSize: 11.5, color: THEME.inkMuted },
+  recommendStartBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: THEME.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 9,
+  },
+  recommendStartBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
   timerChip: {
     flexDirection: 'row',
     alignItems: 'center',
