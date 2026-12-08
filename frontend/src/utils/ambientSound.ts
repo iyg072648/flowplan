@@ -121,17 +121,17 @@ class AmbientSoundEngine {
   }
 
   private startLibrary(ctx: AudioContext, dest: GainNode): void {
-    // 레이어 1: 아주 고요한 실내 공기/공조음 (거슬리지 않게 매우 낮게)
+    // 레이어 1: 아주 고요한 열람실 실내 공기음 (부드러운 초저역 룸톤)
     const src = ctx.createBufferSource();
     src.buffer = this.createNoiseBuffer(ctx, 'brown', 4);
     src.loop = true;
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(160, ctx.currentTime);
+    lp.frequency.setValueAtTime(175, ctx.currentTime);
 
     const airGain = ctx.createGain();
-    airGain.gain.setValueAtTime(0.28, ctx.currentTime);
+    airGain.gain.setValueAtTime(0.24, ctx.currentTime);
 
     src.connect(lp);
     lp.connect(airGain);
@@ -140,36 +140,106 @@ class AmbientSoundEngine {
 
     this.activeNodes.push(src, lp, airGain);
 
-    // 레이어 2: 간헐적 책장 넘김 & 사각거림 (2.5~5.5초 간격)
-    const pageNoiseBuf = this.createNoiseBuffer(ctx, 'white', 0.35);
+    const pinkShortBuf = this.createNoiseBuffer(ctx, 'pink', 0.45);
+    const whiteTinyBuf = this.createNoiseBuffer(ctx, 'white', 0.15);
+
+    // 레이어 2: 3단계 물리 모델링 책장 넘김 (종이 집기 -> 부드러운 호를 그리며 넘김 -> 착지)
     const schedulePageTurn = () => {
       if (this.currentType !== 'library' || !this.ctx || !this.masterGain) return;
       const now = this.ctx.currentTime;
-      const burst = this.ctx.createBufferSource();
-      burst.buffer = pageNoiseBuf;
 
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1200, now);
-      bp.frequency.exponentialRampToValueAtTime(2800, now + 0.18);
-      bp.Q.setValueAtTime(1.8, now);
+      // (1) 종이 끝을 집는 미세한 바스락 (40ms)
+      const liftSrc = this.ctx.createBufferSource();
+      liftSrc.buffer = whiteTinyBuf;
+      const liftHp = this.ctx.createBiquadFilter();
+      liftHp.type = 'bandpass';
+      liftHp.frequency.setValueAtTime(3600 + Math.random() * 800, now);
+      liftHp.Q.setValueAtTime(1.4, now);
+      const liftGain = this.ctx.createGain();
+      liftGain.gain.setValueAtTime(0.0001, now);
+      liftGain.gain.linearRampToValueAtTime(0.032, now + 0.012);
+      liftGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
+      liftSrc.connect(liftHp);
+      liftHp.connect(liftGain);
+      liftGain.connect(this.masterGain);
+      liftSrc.start(now);
+      liftSrc.stop(now + 0.055);
 
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.18, now + 0.07);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+      // (2) 종이 면이 부드럽게 넘어가는 스윽 소리 (핑크 노이즈, 저중역 -> 중역 -> 하강)
+      const flipStart = now + 0.045;
+      const flipSrc = this.ctx.createBufferSource();
+      flipSrc.buffer = pinkShortBuf;
+      const flipBp = this.ctx.createBiquadFilter();
+      flipBp.type = 'bandpass';
+      flipBp.frequency.setValueAtTime(750, flipStart);
+      flipBp.frequency.exponentialRampToValueAtTime(1750, flipStart + 0.09);
+      flipBp.frequency.exponentialRampToValueAtTime(620, flipStart + 0.24);
+      flipBp.Q.setValueAtTime(0.85, flipStart);
+      const flipGain = this.ctx.createGain();
+      flipGain.gain.setValueAtTime(0.0001, flipStart);
+      flipGain.gain.linearRampToValueAtTime(0.085, flipStart + 0.075);
+      flipGain.gain.exponentialRampToValueAtTime(0.0001, flipStart + 0.25);
+      flipSrc.connect(flipBp);
+      flipBp.connect(flipGain);
+      flipGain.connect(this.masterGain);
+      flipSrc.start(flipStart);
+      flipSrc.stop(flipStart + 0.27);
 
-      burst.connect(bp);
-      bp.connect(g);
-      g.connect(this.masterGain);
-      burst.start(now);
-      burst.stop(now + 0.32);
+      // (3) 반대쪽 책면에 종이가 가볍게 내려앉는 착지음 (저역 240Hz)
+      const settleStart = flipStart + 0.19;
+      const settleSrc = this.ctx.createBufferSource();
+      settleSrc.buffer = pinkShortBuf;
+      const settleLp = this.ctx.createBiquadFilter();
+      settleLp.type = 'lowpass';
+      settleLp.frequency.setValueAtTime(320, settleStart);
+      const settleGain = this.ctx.createGain();
+      settleGain.gain.setValueAtTime(0.0001, settleStart);
+      settleGain.gain.linearRampToValueAtTime(0.055, settleStart + 0.015);
+      settleGain.gain.exponentialRampToValueAtTime(0.0001, settleStart + 0.075);
+      settleSrc.connect(settleLp);
+      settleLp.connect(settleGain);
+      settleGain.connect(this.masterGain);
+      settleSrc.start(settleStart);
+      settleSrc.stop(settleStart + 0.085);
 
-      const id = window.setTimeout(schedulePageTurn, 2400 + Math.random() * 3200);
+      const id = window.setTimeout(schedulePageTurn, 4200 + Math.random() * 4300);
       this.timers.push(id);
     };
-    const initId = window.setTimeout(schedulePageTurn, 600);
-    this.timers.push(initId);
+
+    // 레이어 3: 연필/샤프로 노트에 짧게 사각사각 필기하는 소리
+    const schedulePencil = () => {
+      if (this.currentType !== 'library' || !this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      const strokes = 2 + Math.floor(Math.random() * 3); // 2~4획 짧은 필기
+
+      for (let i = 0; i < strokes; i++) {
+        const t = now + i * (0.095 + Math.random() * 0.035);
+        const sSrc = this.ctx.createBufferSource();
+        sSrc.buffer = whiteTinyBuf;
+
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2400 + Math.random() * 1100, t);
+        bp.Q.setValueAtTime(2.6, t);
+
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.026 + Math.random() * 0.012, t + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+
+        sSrc.connect(bp);
+        bp.connect(g);
+        g.connect(this.masterGain);
+        sSrc.start(t);
+        sSrc.stop(t + 0.085);
+      }
+
+      const id = window.setTimeout(schedulePencil, 2800 + Math.random() * 3600);
+      this.timers.push(id);
+    };
+
+    this.timers.push(window.setTimeout(schedulePencil, 700));
+    this.timers.push(window.setTimeout(schedulePageTurn, 2100));
   }
 
   private startCafe(ctx: AudioContext, dest: GainNode): void {
