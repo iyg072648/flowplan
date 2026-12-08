@@ -27,16 +27,20 @@ import { CalendarScreen } from './src/screens/CalendarScreen';
 import { GoalCreateScreen } from './src/screens/GoalCreateScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { MyPageScreen } from './src/screens/MyPageScreen';
+import { OverloadResolutionModal } from './src/components/OverloadResolutionModal';
 import {
   FlowPlanState,
   GoalItem,
   TaskItem,
   StudySessionItem,
+  OverloadPreview,
+  RescheduleMode,
   GOAL_COLORS,
   getTodayDateStr,
   loadFlowPlanState,
   saveFlowPlanState,
-  rescheduleDelayedTasksLocally,
+  analyzeRescheduleOverload,
+  rescheduleDelayedTasksWithMode,
 } from './src/store/flowPlanStore';
 
 type TabType = 'HOME' | 'CALENDAR' | 'STATS' | 'MY';
@@ -48,6 +52,7 @@ export default function App() {
   const [state, setState] = useState<FlowPlanState>(() => loadFlowPlanState());
   const [activeTab, setActiveTab] = useState<TabType>('HOME');
   const [isGoalCreateModal, setIsGoalCreateModal] = useState(false);
+  const [overloadPreview, setOverloadPreview] = useState<OverloadPreview | null>(null);
 
   // 상태 변경 시 브라우저 localStorage에 자동 영속 저장
   useEffect(() => {
@@ -101,6 +106,8 @@ export default function App() {
     name: string;
     endDate: string;
     dailyMinutes: number;
+    studyDays?: number[];
+    weekendDoubleWeight?: boolean;
     tasks: Array<{
       title: string;
       scheduledDate: string;
@@ -117,6 +124,8 @@ export default function App() {
       endDate: payload.endDate,
       color,
       dailyMinutes: payload.dailyMinutes,
+      studyDays: payload.studyDays,
+      weekendDoubleWeight: payload.weekendDoubleWeight,
       createdAt: new Date().toISOString(),
     };
 
@@ -183,14 +192,44 @@ export default function App() {
     }));
   };
 
-  const handleRescheduleDelayed = (): number => {
-    let moved = 0;
+  const applyRescheduleMode = (mode: RescheduleMode) => {
     setState(prev => {
-      const { updatedTasks, movedCount } = rescheduleDelayedTasksLocally(prev.tasks, prev.goals);
-      moved = movedCount;
+      const res = rescheduleDelayedTasksWithMode(prev.tasks, prev.goals, mode);
+      if (mode === 'EXTEND_DEADLINE') {
+        alert(`마감일을 여유 있게 연장하고 밀린 학습 ${res.movedCount}개를 재배치했습니다.`);
+      } else if (mode === 'DEFER_EXCESS') {
+        alert(
+          `핵심 ${res.movedCount}개는 남은 기간에 배치하고, 초과된 ${res.deferredCount}개는 마감 이후로 보류했습니다.`
+        );
+      } else if (res.movedCount > 0) {
+        alert(`밀린 학습 ${res.movedCount}개를 남은 기간에 재배치했습니다.`);
+      }
       return {
         ...prev,
-        tasks: updatedTasks,
+        goals: res.updatedGoals,
+        tasks: res.updatedTasks,
+      };
+    });
+    setOverloadPreview(null);
+  };
+
+  const handleRescheduleDelayed = (): number => {
+    const preview = analyzeRescheduleOverload(state.tasks, state.goals);
+    if (preview.delayedCount === 0) return 0;
+
+    if (preview.isOverloaded) {
+      setOverloadPreview(preview);
+      return 0; // 모달에서 사용자 선택 후 처리
+    }
+
+    let moved = 0;
+    setState(prev => {
+      const res = rescheduleDelayedTasksWithMode(prev.tasks, prev.goals, 'FORCE_FIT');
+      moved = res.movedCount;
+      return {
+        ...prev,
+        goals: res.updatedGoals,
+        tasks: res.updatedTasks,
       };
     });
     return moved;
@@ -503,6 +542,12 @@ export default function App() {
             {renderCurrentScreen()}
           </View>
         </View>
+        <OverloadResolutionModal
+          visible={Boolean(overloadPreview)}
+          preview={overloadPreview}
+          onSelectMode={applyRescheduleMode}
+          onClose={() => setOverloadPreview(null)}
+        />
       </View>
     );
   }
@@ -650,6 +695,12 @@ export default function App() {
           </View>
         </SafeAreaView>
       </View>
+      <OverloadResolutionModal
+        visible={Boolean(overloadPreview)}
+        preview={overloadPreview}
+        onSelectMode={applyRescheduleMode}
+        onClose={() => setOverloadPreview(null)}
+      />
     </View>
   );
 }

@@ -7,7 +7,7 @@ import {
   Modal,
   ActivityIndicator,
 } from 'react-native';
-import { X, Play, Pause, RotateCcw, Check } from 'lucide-react';
+import { X, Play, Pause, RotateCcw, Check, Volume2, VolumeX } from 'lucide-react';
 import { getApiBaseUrl } from '../store/flowPlanStore';
 import { THEME } from '../theme/tokens';
 
@@ -25,7 +25,48 @@ interface PomodoroTimerModalProps {
   ) => void;
 }
 
-type TimerMode = 'FOCUS_25' | 'BREAK_5' | 'STOPWATCH';
+type TimerMode = 'FOCUS_15' | 'FOCUS_25' | 'FOCUS_50' | 'BREAK_5' | 'STOPWATCH';
+
+const MODE_SECONDS: Record<Exclude<TimerMode, 'STOPWATCH'>, number> = {
+  FOCUS_15: 15 * 60,
+  FOCUS_25: 25 * 60,
+  FOCUS_50: 50 * 60,
+  BREAK_5: 5 * 60,
+};
+
+const DEFAULT_DOC_TITLE = 'FlowPlan — 학습 플래너';
+
+/**
+ * 외부 음원 파일 없이 Web Audio API로 맑은 2음 종료 차임벨(C5 -> G5) 재생
+ */
+function playCompletionChime(): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = new AudioCtx();
+    const notes = [523.25, 783.99]; // C5, G5
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const startAt = ctx.currentTime + idx * 0.22;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, startAt);
+
+      gain.gain.setValueAtTime(0.001, startAt);
+      gain.gain.exponentialRampToValueAtTime(0.22, startAt + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.65);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + 0.7);
+    });
+  } catch {
+    // 브라우저 오디오 정책 차단 시 조용히 무시
+  }
+}
 
 export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
   visible,
@@ -39,19 +80,25 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [stopwatchSeconds, setStopwatchSeconds] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [completeTaskOnFinish, setCompleteTaskOnFinish] = useState(true);
 
   const startTimeRef = useRef<Date | null>(null);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
 
   useEffect(() => {
     setIsRunning(false);
     startTimeRef.current = null;
-    if (mode === 'FOCUS_25') setSecondsLeft(25 * 60);
-    else if (mode === 'BREAK_5') setSecondsLeft(5 * 60);
-    else setStopwatchSeconds(0);
+    if (mode === 'STOPWATCH') {
+      setStopwatchSeconds(0);
+    } else {
+      setSecondsLeft(MODE_SECONDS[mode]);
+    }
   }, [mode]);
 
+  // 타이머 틱 인터벌
   useEffect(() => {
     let interval: any = null;
     if (isRunning) {
@@ -64,11 +111,14 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
             if (prev <= 1) {
               clearInterval(interval);
               setIsRunning(false);
-              alert(
-                mode === 'FOCUS_25'
-                  ? '25분 집중 세션이 완료되었습니다.'
-                  : '5분 휴식이 끝났습니다.'
-              );
+              if (soundEnabledRef.current) {
+                playCompletionChime();
+              }
+              const msg =
+                mode === 'BREAK_5'
+                  ? '5분 휴식이 끝났습니다. 다시 집중해 볼까요?'
+                  : `${MODE_SECONDS[mode] / 60}분 집중 세션이 완료되었습니다!`;
+              setTimeout(() => alert(msg), 120);
               return 0;
             }
             return prev - 1;
@@ -81,23 +131,36 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
     };
   }, [isRunning, mode]);
 
+  // 브라우저 탭 제목 실시간 동기화 (백그라운드 탭에서도 남은 시간 확인 가능)
+  const displaySeconds = mode === 'STOPWATCH' ? stopwatchSeconds : secondsLeft;
+  const mins = String(Math.floor(displaySeconds / 60)).padStart(2, '0');
+  const secs = String(displaySeconds % 60).padStart(2, '0');
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (visible && isRunning) {
+      const statusLabel = mode === 'BREAK_5' ? '휴식 중' : '집중 중';
+      document.title = `${mins}:${secs} · ${statusLabel} — FlowPlan`;
+    } else {
+      document.title = DEFAULT_DOC_TITLE;
+    }
+    return () => {
+      document.title = DEFAULT_DOC_TITLE;
+    };
+  }, [visible, isRunning, mins, secs, mode]);
+
   const handleReset = () => {
     setIsRunning(false);
     startTimeRef.current = null;
-    if (mode === 'FOCUS_25') setSecondsLeft(25 * 60);
-    else if (mode === 'BREAK_5') setSecondsLeft(5 * 60);
-    else setStopwatchSeconds(0);
+    if (mode === 'STOPWATCH') setStopwatchSeconds(0);
+    else setSecondsLeft(MODE_SECONDS[mode]);
   };
 
   const handleSaveSession = async () => {
     if (isSaving) return;
 
     const focusedSeconds =
-      mode === 'STOPWATCH'
-        ? stopwatchSeconds
-        : mode === 'FOCUS_25'
-        ? 25 * 60 - secondsLeft
-        : 5 * 60 - secondsLeft;
+      mode === 'STOPWATCH' ? stopwatchSeconds : MODE_SECONDS[mode] - secondsLeft;
 
     const focusedMinutes = Math.max(1, Math.round(focusedSeconds / 60));
     const now = new Date();
@@ -148,10 +211,6 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
     }
   };
 
-  const displaySeconds = mode === 'STOPWATCH' ? stopwatchSeconds : secondsLeft;
-  const mins = String(Math.floor(displaySeconds / 60)).padStart(2, '0');
-  const secs = String(displaySeconds % 60).padStart(2, '0');
-
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -163,16 +222,36 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
                 {taskTitle}
               </Text>
             </View>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-              <X size={18} color={THEME.inkSecondary} strokeWidth={2} />
-            </TouchableOpacity>
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                style={styles.iconBtn}
+                onPress={() => {
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  if (next) playCompletionChime();
+                }}
+                activeOpacity={0.7}
+              >
+                {soundEnabled ? (
+                  <Volume2 size={17} color={THEME.accent} strokeWidth={2} />
+                ) : (
+                  <VolumeX size={17} color={THEME.inkSubtle} strokeWidth={2} />
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.iconBtn} onPress={onClose} activeOpacity={0.7}>
+                <X size={18} color={THEME.inkSecondary} strokeWidth={2} />
+              </TouchableOpacity>
+            </View>
           </View>
 
+          {/* 5가지 커스텀 프리셋 (15분 출퇴근 / 25분 기본 / 50분 실전 / 5분 휴식 / 스톱워치) */}
           <View style={styles.modeRow}>
             {(
               [
-                { key: 'FOCUS_25', label: '25분 집중' },
-                { key: 'BREAK_5', label: '5분 휴식' },
+                { key: 'FOCUS_15', label: '15분' },
+                { key: 'FOCUS_25', label: '25분' },
+                { key: 'FOCUS_50', label: '50분' },
+                { key: 'BREAK_5', label: '휴식' },
                 { key: 'STOPWATCH', label: '스톱워치' },
               ] as const
             ).map(item => (
@@ -193,7 +272,13 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
             <Text style={styles.clockDigits}>
               {mins}:{secs}
             </Text>
-            <Text style={styles.clockStatus}>{isRunning ? '집중 진행 중' : '대기 중'}</Text>
+            <Text style={styles.clockStatus}>
+              {isRunning
+                ? '집중 진행 중 · 브라우저 탭에 실시간 표시됨'
+                : soundEnabled
+                ? '완료 시 차임벨 알림 켜짐'
+                : '무음 모드'}
+            </Text>
           </View>
 
           <View style={styles.controlRow}>
@@ -256,7 +341,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 410,
     backgroundColor: THEME.surface,
     borderRadius: 18,
     borderWidth: 1,
@@ -267,11 +352,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 18,
+    marginBottom: 16,
   },
   modalTitle: { fontSize: 17, fontWeight: '700', color: THEME.ink },
   modalSubtitle: { fontSize: 13, color: THEME.inkSecondary, marginTop: 2 },
-  closeBtn: { padding: 4 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  iconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modeRow: {
     flexDirection: 'row',
     backgroundColor: THEME.bg,
@@ -279,18 +374,19 @@ const styles = StyleSheet.create({
     borderColor: THEME.border,
     borderRadius: 10,
     padding: 3,
-    marginBottom: 22,
+    marginBottom: 20,
+    gap: 2,
   },
   modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 7, alignItems: 'center' },
   modeBtnActive: { backgroundColor: THEME.surface },
-  modeText: { fontSize: 12.5, fontWeight: '600', color: THEME.inkMuted },
+  modeText: { fontSize: 11.5, fontWeight: '600', color: THEME.inkMuted },
   modeTextActive: { color: THEME.ink, fontWeight: '700' },
   clockFace: {
     backgroundColor: THEME.bg,
     borderWidth: 1,
     borderColor: THEME.border,
     borderRadius: 16,
-    paddingVertical: 32,
+    paddingVertical: 30,
     alignItems: 'center',
     marginBottom: 20,
   },
@@ -300,7 +396,7 @@ const styles = StyleSheet.create({
     color: THEME.ink,
     letterSpacing: -1,
   },
-  clockStatus: { fontSize: 12.5, color: THEME.inkMuted, marginTop: 6 },
+  clockStatus: { fontSize: 12, color: THEME.inkMuted, marginTop: 6 },
   controlRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   resetBtn: {
     width: 46,
