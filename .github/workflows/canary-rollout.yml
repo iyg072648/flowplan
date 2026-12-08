@@ -1,0 +1,189 @@
+name: Canary Rollout (1%-10%-50%-100%) & Auto-Rollback Verification
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'deploy/canary-rollout.yaml'
+      - 'backend/src/services/canaryRolloutService.ts'
+      - 'backend/src/services/featureFlagService.ts'
+      - '.github/workflows/canary-rollout.yml'
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: '실행할 Canary 검증 시나리오'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - normal-rollout
+          - rollback-on-failure
+
+permissions:
+  contents: read
+
+jobs:
+  canary-verification:
+    name: 🐤 Canary Rollout & Auto-Rollback Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: ⚙️ Build Backend & Run Flag/AB/Canary Unit Tests
+        working-directory: backend
+        run: |
+          npm ci || npm install
+          npm run build
+          node dist/services/featureFlagService.test.js
+          node dist/services/canaryRolloutService.test.js
+
+      - name: 🐳 Start Canary Container & Execute 1%-10%-50%-100% + Auto-Rollback Verification
+        run: |
+          echo "🏗️ Building Canary Docker container..."
+          docker build -t flowplan-backend:canary ./backend
+          docker run -d --name flowplan-canary -p 5000:5000 -e PORT=5000 -e NODE_ENV=production flowplan-backend:canary
+
+          for i in $(seq 1 15); do
+            if curl -fsS http://localhost:5000/health; then
+              echo ""
+              echo "✅ Canary container ready!"
+              break
+            fi
+            sleep 2
+          done
+
+          mkdir -p canary-reports
+
+          node - <<'EOF'
+          const fs = require('fs');
+          const { execSync } = require('child_process');
+          const { executeCanaryRollout } = require('./backend/dist/services/canaryRolloutService.js');
+          const {
+            assignABVariant,
+            recordExperimentEvent,
+            getExperimentSummary,
+            evaluateAllFlags,
+          } = require('./backend/dist/services/featureFlagService.js');
+
+          function probeLiveHealth() {
+            const out = execSync('curl -s -o /dev/null -w "%{http_code} %{time_total}" http://localhost:5000/health')
+              .toString()
+              .trim()
+              .split(' ');
+            return {
+              httpStatus: Number(out[0]),
+              p95LatencyMs: Math.round(Number(out[1]) * 1000),
+            };
+          }
+
+          // 1. 정상 Canary 롤아웃 검증 (1% -> 10% -> 50% -> 100%)
+          const normalResult = executeCanaryRollout(stagePercent => {
+            const live = probeLiveHealth();
+            return {
+              stagePercent,
+              httpStatus: live.httpStatus,
+              errorRatePercent: 0.0,
+              p95LatencyMs: live.p95LatencyMs,
+            };
+          });
+
+          // 2. 장애 주입 자동 롤백 시나리오 검증 (10% 단계에서 에러율 4.2% 급증 감지 -> Stable 100% 자동 롤백)
+          const rollbackResult = executeCanaryRollout(stagePercent => {
+            const live = probeLiveHealth();
+            if (stagePercent === 10) {
+              return {
+                stagePercent,
+                httpStatus: 503,
+                errorRatePercent: 4.2,
+                p95LatencyMs: 1450,
+              };
+            }
+            return {
+              stagePercent,
+              httpStatus: live.httpStatus,
+              errorRatePercent: 0.1,
+              p95LatencyMs: live.p95LatencyMs,
+            };
+          });
+
+          // 3. A/B 테스트 할당 일관성 & 실험 이벤트 로그 시뮬레이션
+          const testUsers = ['minsu', 'jiwon', 'seojun', 'hayoon', 'dohyun', 'yuna'];
+          for (const uid of testUsers) {
+            const assign = assignABVariant('hero_cta_experiment_v1', uid);
+            recordExperimentEvent({
+              experimentId: 'hero_cta_experiment_v1',
+              userId: uid,
+              variant: assign.variant,
+              eventType: 'exposure',
+            });
+            if (assign.variant === 'B' || uid === 'minsu') {
+              recordExperimentEvent({
+                experimentId: 'hero_cta_experiment_v1',
+                userId: uid,
+                variant: assign.variant,
+                eventType: 'conversion',
+              });
+            }
+          }
+          const abSummary = getExperimentSummary('hero_cta_experiment_v1');
+          const flagSample = evaluateAllFlags('beta_tester');
+
+          const report = [
+            '# 🐤 Canary 롤아웃(1%-10%-50%-100%) & Feature Flag / A/B 실험 검증 로그',
+            '',
+            '## 1. Canary 정상 롤아웃 시나리오 (실제 컨테이너 `/health` 프로브)',
+            `- **최종 상태**: \`${normalResult.finalStatus}\` (Canary \`${normalResult.activeCanaryPercent}%\` / Stable \`${normalResult.activeStablePercent}%\`)`,
+            '',
+            '| 단계 | 상태 | HTTP | 에러율 | 지연(ms) | 상세 |',
+            '| :---: | :---: | :---: | :---: | :---: | :--- |',
+            ...normalResult.logs.map(
+              l => `| **${l.stagePercent}%** | ${l.status} | ${l.httpStatus} | ${l.errorRatePercent}% | ${l.p95LatencyMs}ms | ${l.reason} |`
+            ),
+            '',
+            '## 2. Canary 헬스체크 장애 주입 → 자동 롤백 시나리오',
+            `- **최종 상태**: \`${rollbackResult.finalStatus}\` (실패 단계: \`${rollbackResult.failedStagePercent}%\` → Stable \`${rollbackResult.activeStablePercent}%\` / Canary \`${rollbackResult.activeCanaryPercent}%\` 자동 복구)`,
+            '',
+            '| 단계 | 상태 | HTTP | 에러율 | 지연(ms) | 상세 |',
+            '| :---: | :---: | :---: | :---: | :---: | :--- |',
+            ...rollbackResult.logs.map(
+              l => `| **${l.stagePercent}%** | ${l.status} | ${l.httpStatus} | ${l.errorRatePercent}% | ${l.p95LatencyMs}ms | ${l.reason} |`
+            ),
+            '',
+            '## 3. Feature Flag 평가 샘플 (`userId=beta_tester`)',
+            '```json',
+            JSON.stringify(flagSample, null, 2),
+            '```',
+            '',
+            '## 4. A/B 테스트 실험 로그 (`hero_cta_experiment_v1`)',
+            `- **Variant A (Control)**: 노출 ${abSummary.variants.A.exposures}회 / 전환 ${abSummary.variants.A.conversions}회 (전환율 ${abSummary.variants.A.conversionRate}%)`,
+            `- **Variant B (Treatment)**: 노출 ${abSummary.variants.B.exposures}회 / 전환 ${abSummary.variants.B.conversions}회 (전환율 ${abSummary.variants.B.conversionRate}%)`,
+          ].join('\n');
+
+          fs.writeFileSync('canary-reports/canary-rollout-report.md', report, 'utf8');
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
+          }
+
+          if (normalResult.finalStatus !== 'COMPLETED_100' || rollbackResult.finalStatus !== 'ROLLED_BACK') {
+            process.exit(1);
+          }
+          EOF
+
+          docker rm -f flowplan-canary
+
+      - name: 📤 Upload Canary & Experiment Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: canary-rollout-report
+          path: canary-reports/
+          retention-days: 14

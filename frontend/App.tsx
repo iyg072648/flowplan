@@ -475,12 +475,12 @@ export default function App() {
                   {isGoalCreateModal
                     ? '새 목표 만들기'
                     : activeTab === 'HOME'
-                    ? '홈'
-                    : activeTab === 'CALENDAR'
-                    ? '캘린더'
-                    : activeTab === 'STATS'
-                    ? '학습 통계'
-                    : '마이페이지'}
+                      ? '홈'
+                      : activeTab === 'CALENDAR'
+                        ? '캘린더'
+                        : activeTab === 'STATS'
+                          ? '학습 통계'
+                          : '마이페이지'}
                 </Text>
               </Text>
             </View>

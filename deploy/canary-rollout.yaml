@@ -1,0 +1,38 @@
+apiVersion: rollout.flowplan.io/v1
+kind: CanaryRolloutPolicy
+metadata:
+  name: flowplan-backend-canary
+  service: flowplan-backend
+  region: asia-northeast3
+spec:
+  stableRevision: flowplan-backend-stable
+  canaryImage: ghcr.io/iyg072648/flowplan-backend:latest
+  healthCheck:
+    endpoint: /health
+    expectedStatus: 200
+    intervalSeconds: 10
+    timeoutSeconds: 3
+  rollbackPolicy:
+    autoRollback: true
+    maxErrorRatePercent: 1.0
+    maxP95LatencyMs: 1000
+    rollbackTarget:
+      stableTrafficPercent: 100
+      canaryTrafficPercent: 0
+  stages:
+    - name: stage-1-canary-1pct
+      canaryPercent: 1
+      stablePercent: 99
+      bakeSeconds: 30
+    - name: stage-2-canary-10pct
+      canaryPercent: 10
+      stablePercent: 90
+      bakeSeconds: 60
+    - name: stage-3-canary-50pct
+      canaryPercent: 50
+      stablePercent: 50
+      bakeSeconds: 120
+    - name: stage-4-full-100pct
+      canaryPercent: 100
+      stablePercent: 0
+      bakeSeconds: 0

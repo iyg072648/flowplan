@@ -7,8 +7,17 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
-import { Pencil, Plus, Trash2, LogOut, RotateCcw } from 'lucide-react';
+import { Pencil, Plus, Trash2, LogOut, RotateCcw, SlidersHorizontal, FlaskConical } from 'lucide-react';
 import { GoalItem, TaskItem } from '../store/flowPlanStore';
+import {
+  CLIENT_FEATURE_FLAGS,
+  FeatureFlagKey,
+  evaluateClientFlags,
+  saveFlagOverride,
+  assignClientABVariant,
+  loadExperimentEvents,
+  HERO_CTA_EXPERIMENT_ID,
+} from '../utils/featureFlags';
 import { THEME } from '../theme/tokens';
 
 interface MyPageScreenProps {
@@ -37,6 +46,19 @@ export const MyPageScreen: React.FC<MyPageScreenProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [editNickname, setEditNickname] = useState(nickname);
   const [editTargetExam, setEditTargetExam] = useState(targetExam);
+  const [flags, setFlags] = useState(() => evaluateClientFlags(nickname || 'anonymous'));
+  const abAssignment = assignClientABVariant(HERO_CTA_EXPERIMENT_ID, nickname || 'anonymous');
+  const experimentEvents = loadExperimentEvents().filter(
+    e => e.experimentId === HERO_CTA_EXPERIMENT_ID
+  );
+  const exposures = experimentEvents.filter(e => e.eventType === 'exposure').length;
+  const conversions = experimentEvents.filter(e => e.eventType === 'conversion').length;
+
+  const handleToggleFlag = (key: FeatureFlagKey) => {
+    const nextVal = !flags[key];
+    saveFlagOverride(key, nextVal);
+    setFlags(prev => ({ ...prev, [key]: nextVal }));
+  };
 
   const handleSaveProfile = () => {
     if (!editNickname.trim()) return;
@@ -153,6 +175,66 @@ export const MyPageScreen: React.FC<MyPageScreenProps> = ({
           <Plus size={15} color={THEME.ink} strokeWidth={2} />
           <Text style={styles.addGoalBtnText}>새 목표 추가하기</Text>
         </TouchableOpacity>
+      </View>
+
+      {/* Feature Flag & A/B 테스트 실험실 */}
+      <View style={styles.card}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 10 }}>
+          <SlidersHorizontal size={15} color={THEME.accent} strokeWidth={2} />
+          <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Feature Flag 제어</Text>
+        </View>
+
+        {CLIENT_FEATURE_FLAGS.map((flagDef, idx) => {
+          const isOn = flags[flagDef.key];
+          return (
+            <View key={flagDef.key}>
+              <View style={styles.goalItem}>
+                <View style={styles.goalInfo}>
+                  <Text style={styles.goalTitleText}>{flagDef.label}</Text>
+                  <Text style={styles.goalDescText}>{flagDef.description}</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => handleToggleFlag(flagDef.key)}
+                  activeOpacity={0.8}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: isOn ? THEME.accent : THEME.surfaceMuted,
+                    borderWidth: 1,
+                    borderColor: isOn ? THEME.accent : THEME.border,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: '700',
+                      color: isOn ? '#FFFFFF' : THEME.inkMuted,
+                    }}
+                  >
+                    {isOn ? 'ON' : 'OFF'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {idx < CLIENT_FEATURE_FLAGS.length - 1 && <View style={styles.divider} />}
+            </View>
+          );
+        })}
+
+        <View style={[styles.divider, { marginVertical: 12 }]} />
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 6 }}>
+          <FlaskConical size={15} color={THEME.ink} strokeWidth={2} />
+          <Text style={{ fontSize: 13.5, fontWeight: '700', color: THEME.ink }}>
+            A/B 테스트 할당 현황 ({HERO_CTA_EXPERIMENT_ID})
+          </Text>
+        </View>
+        <Text style={styles.goalDescText}>
+          할당 그룹: Variant {abAssignment.variant} ({abAssignment.label}) · 버킷 #{abAssignment.bucket}
+        </Text>
+        <Text style={[styles.goalDescText, { marginTop: 4 }]}>
+          추적 이벤트: 노출 {exposures}회 · CTA 클릭 전환 {conversions}회
+        </Text>
       </View>
 
       <View style={styles.card}>

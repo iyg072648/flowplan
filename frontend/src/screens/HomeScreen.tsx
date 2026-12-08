@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -25,6 +25,12 @@ import {
   getTodayDateStr,
   addDaysToDateStr,
 } from '../store/flowPlanStore';
+import {
+  evaluateClientFlags,
+  assignClientABVariant,
+  trackClientExperimentEvent,
+  HERO_CTA_EXPERIMENT_ID,
+} from '../utils/featureFlags';
 import { THEME } from '../theme/tokens';
 
 interface HomeScreenProps {
@@ -62,6 +68,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 860;
+
+  // Feature Flag 평가 및 A/B 테스트 Variant 일관 할당
+  const flags = useMemo(() => evaluateClientFlags(nickname || 'anonymous'), [nickname]);
+  const abAssignment = useMemo(
+    () => assignClientABVariant(HERO_CTA_EXPERIMENT_ID, nickname || 'anonymous'),
+    [nickname]
+  );
+
+  // 노출(exposure) 이벤트 최초 1회 기록
+  const exposureLoggedRef = useRef(false);
+  useEffect(() => {
+    if (!exposureLoggedRef.current) {
+      exposureLoggedRef.current = true;
+      trackClientExperimentEvent(
+        HERO_CTA_EXPERIMENT_ID,
+        nickname || 'anonymous',
+        abAssignment.variant,
+        'exposure'
+      );
+    }
+  }, [nickname, abAssignment.variant]);
 
   const todayStr = getTodayDateStr();
   const now = new Date();
@@ -183,14 +210,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </Text>
 
         <View style={styles.heroActionRow}>
-          <TouchableOpacity
-            style={styles.primaryActionBtn}
-            onPress={() => openTimerForTask()}
-            activeOpacity={0.85}
-          >
-            <Timer size={15} color="#FFFFFF" strokeWidth={2} />
-            <Text style={styles.primaryActionBtnText}>뽀모도로 시작</Text>
-          </TouchableOpacity>
+          {flags.pomodoro_timer && (
+            <TouchableOpacity
+              style={[
+                styles.primaryActionBtn,
+                abAssignment.variant === 'B' && { backgroundColor: THEME.accent },
+              ]}
+              onPress={() => {
+                trackClientExperimentEvent(
+                  HERO_CTA_EXPERIMENT_ID,
+                  nickname || 'anonymous',
+                  abAssignment.variant,
+                  'conversion'
+                );
+                openTimerForTask();
+              }}
+              activeOpacity={0.85}
+            >
+              <Timer size={15} color="#FFFFFF" strokeWidth={2} />
+              <Text style={styles.primaryActionBtnText}>
+                {abAssignment.variant === 'B' ? '25분 바로 집중하기' : '뽀모도로 시작'}
+              </Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.secondaryActionBtn}
             onPress={onNavigateToCalendar}
@@ -213,7 +255,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
 
   const renderRescheduleBanner = () =>
-    delayedCount > 0 ? (
+    flags.smart_reschedule && delayedCount > 0 ? (
       <View style={styles.rescheduleBanner}>
         <View style={styles.warnIconBox}>
           <Clock size={18} color={THEME.warnAccent} strokeWidth={2} />
@@ -298,14 +340,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </View>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.timerChip}
-                  onPress={() => openTimerForTask(task)}
-                  activeOpacity={0.75}
-                >
-                  <Timer size={13} color={THEME.accentText} strokeWidth={2} />
-                  <Text style={styles.timerChipText}>집중</Text>
-                </TouchableOpacity>
+                {flags.pomodoro_timer && (
+                  <TouchableOpacity
+                    style={styles.timerChip}
+                    onPress={() => openTimerForTask(task)}
+                    activeOpacity={0.75}
+                  >
+                    <Timer size={13} color={THEME.accentText} strokeWidth={2} />
+                    <Text style={styles.timerChipText}>집중</Text>
+                  </TouchableOpacity>
+                )}
               </TouchableOpacity>
               {idx < todayTasks.length - 1 && <View style={styles.divider} />}
             </View>
@@ -415,8 +459,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
           <View style={styles.desktopSideCol}>
             {renderRescheduleBanner()}
-            {renderWeeklySummaryWidget()}
-            {renderStudyNoteWidget()}
+            {flags.weekly_streak_widget && renderWeeklySummaryWidget()}
+            {flags.study_guide_card && renderStudyNoteWidget()}
           </View>
         </View>
       ) : (
@@ -424,7 +468,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           {renderFocusHeroCard()}
           {renderRescheduleBanner()}
           {renderDailyTasksCard()}
-          {renderWeeklySummaryWidget()}
+          {flags.weekly_streak_widget && renderWeeklySummaryWidget()}
         </View>
       )}
 
