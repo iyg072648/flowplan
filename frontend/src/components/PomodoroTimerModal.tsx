@@ -371,7 +371,6 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
                 [
                   { key: 'off', label: '끄기' },
                   { key: 'rain', label: '빗소리' },
-                  { key: 'library', label: '도서관' },
                   { key: 'cafe', label: '카페' },
                 ] as const
               ).map(item => (
