@@ -1,0 +1,92 @@
+name: Live Uptime & Healthcheck Monitoring
+
+on:
+  schedule:
+    # 6시간마다 프론트엔드/백엔드 라이브 상태 모니터링
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  monitor:
+    name: 📡 Check Live URLs & Health Endpoints
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🩺 Probe Frontend Live URL & Backend Health
+        id: probe
+        shell: bash
+        env:
+          FRONTEND_URL: https://iyg072648.github.io/flowplan/
+          BACKEND_HEALTH_URL: ${{ secrets.BACKEND_HEALTH_URL }}
+        run: |
+          FE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L --max-time 15 "$FRONTEND_URL" || echo "000")
+          FE_TIME=$(curl -s -o /dev/null -w "%{time_total}" -L --max-time 15 "$FRONTEND_URL" || echo "0")
+
+          echo "fe_status=$FE_STATUS" >> "$GITHUB_OUTPUT"
+          echo "fe_time=$FE_TIME" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$BACKEND_HEALTH_URL" ]; then
+            BE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "$BACKEND_HEALTH_URL" || echo "000")
+            BE_TIME=$(curl -s -o /dev/null -w "%{time_total}" --max-time 15 "$BACKEND_HEALTH_URL" || echo "0")
+            echo "be_configured=true" >> "$GITHUB_OUTPUT"
+            echo "be_status=$BE_STATUS" >> "$GITHUB_OUTPUT"
+            echo "be_time=$BE_TIME" >> "$GITHUB_OUTPUT"
+          else
+            echo "be_configured=false" >> "$GITHUB_OUTPUT"
+            echo "be_status=SKIPPED" >> "$GITHUB_OUTPUT"
+            echo "be_time=0" >> "$GITHUB_OUTPUT"
+          fi
+
+          cat <<EOF >> "$GITHUB_STEP_SUMMARY"
+          ## 📡 FlowPlan 업타임 & 헬스체크 모니터링 리포트
+          | 대상 | 엔드포인트 | HTTP 상태 | 응답 시간 | 판정 |
+          | --- | --- | :---: | :---: | :---: |
+          | **Frontend (GitHub Pages)** | $FRONTEND_URL | \`$FE_STATUS\` | ${FE_TIME}s | $([ "$FE_STATUS" = "200" ] && echo "✅ 정상" || echo "🚨 장애") |
+          | **Backend (/health)** | ${BACKEND_HEALTH_URL:-"(BACKEND_HEALTH_URL 시크릿 미설정)"} | \`${BE_STATUS:-SKIPPED}\` | ${BE_TIME:-0}s | $([ -z "$BACKEND_HEALTH_URL" ] && echo "ℹ️ 대기" || ([ "$BE_STATUS" = "200" ] && echo "✅ 정상" || echo "🚨 장애")) |
+          EOF
+
+      - name: 🚨 Alert via GitHub Issue on Outage
+        if: steps.probe.outputs.fe_status != '200' || (steps.probe.outputs.be_configured == 'true' && steps.probe.outputs.be_status != '200')
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const title = '🚨 [업타임 모니터링] 서비스 헬스체크 이상 감지';
+            const body = [
+              '### 📡 자동 업타임 모니터링 장애 감지',
+              '',
+              `- **Frontend (GitHub Pages)**: HTTP \`${process.env.FE_STATUS}\` (${process.env.FE_TIME}s)`,
+              `- **Backend (/health)**: HTTP \`${process.env.BE_STATUS}\` (${process.env.BE_TIME}s)`,
+              `- **감지 시각 (UTC)**: ${new Date().toISOString()}`,
+              '',
+              '즉시 배포 로그 및 서비스 상태를 점검해주세요.',
+            ].join('\n');
+
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: 'monitoring' });
+            } catch {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: 'monitoring',
+                color: 'fbca04',
+                description: '서비스 헬스체크 및 업타임 모니터링 알림',
+              });
+            }
+
+            await github.rest.issues.create({
+              owner,
+              repo,
+              title,
+              body,
+              labels: ['monitoring'],
+            });
+        env:
+          FE_STATUS: ${{ steps.probe.outputs.fe_status }}
+          FE_TIME: ${{ steps.probe.outputs.fe_time }}
+          BE_STATUS: ${{ steps.probe.outputs.be_status }}
+          BE_TIME: ${{ steps.probe.outputs.be_time }}

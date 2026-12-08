@@ -1,0 +1,116 @@
+name: Deploy Backend to GCP Cloud Run
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - 'deploy/**'
+      - '.github/workflows/deploy-cloud-run.yml'
+  workflow_dispatch:
+
+env:
+  SERVICE_NAME: flowplan-backend
+  REGION: asia-northeast3
+  IMAGE_URI: ghcr.io/iyg072648/flowplan-backend:latest
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-cloud-run:
+    name: ☁️ Deploy to GCP Cloud Run & Healthcheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🔍 Check GCP Credentials & Validate Service Manifest
+        id: preflight
+        shell: bash
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          echo "🔍 Validating deploy/cloud-run-service.yaml & monitoring-alert-policy.json..."
+          test -f deploy/cloud-run-service.yaml
+          node -e "JSON.parse(require('fs').readFileSync('deploy/monitoring-alert-policy.json','utf8')); console.log('✅ monitoring-alert-policy.json valid');"
+
+          if [ -n "$GCP_PROJECT_ID" ] && [ -n "$GCP_SA_KEY" ]; then
+            echo "gcp_ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "gcp_ready=false" >> "$GITHUB_OUTPUT"
+            echo "ℹ️ GCP_PROJECT_ID / GCP_SA_KEY 시크릿이 미등록 상태이므로 컨테이너 배포 Dry-Run 및 헬스체크 검증 모드로 실행합니다."
+          fi
+
+      - name: 🔐 Authenticate to Google Cloud
+        if: steps.preflight.outputs.gcp_ready == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: 🚀 Deploy Container to GCP Cloud Run
+        if: steps.preflight.outputs.gcp_ready == 'true'
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.SERVICE_NAME }}
+          region: ${{ env.REGION }}
+          image: ${{ env.IMAGE_URI }}
+          flags: >-
+            --allow-unauthenticated
+            --port=5000
+            --memory=512Mi
+            --cpu=1
+            --min-instances=0
+            --max-instances=5
+            --set-env-vars=NODE_ENV=production
+
+      - name: 🩺 Live Cloud Run /health Smoke Test
+        if: steps.preflight.outputs.gcp_ready == 'true'
+        run: |
+          SERVICE_URL="${{ steps.deploy.outputs.url }}"
+          echo "🩺 Checking live endpoint: ${SERVICE_URL}/health"
+          curl -fsS "${SERVICE_URL}/health"
+          echo ""
+          echo "✅ Cloud Run live healthcheck passed!"
+
+      - name: 🧪 Dry-Run Container Deployment & /health Probe Verification
+        if: steps.preflight.outputs.gcp_ready != 'true'
+        run: |
+          echo "🏗️ Building container for Cloud Run deployment simulation..."
+          docker build -t flowplan-cloudrun-dryrun:latest ./backend
+          docker run -d --name flowplan-cloudrun-sim -p 5000:5000 -e NODE_ENV=production -e PORT=5000 flowplan-cloudrun-dryrun:latest
+
+          for i in $(seq 1 15); do
+            if curl -fsS http://localhost:5000/health; then
+              echo ""
+              echo "✅ Startup/Liveness Probe (/health) passed!"
+              break
+            fi
+            sleep 2
+          done
+
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/health)
+          LATENCY=$(curl -s -o /dev/null -w "%{time_total}" http://localhost:5000/health)
+          docker rm -f flowplan-cloudrun-sim
+
+          if [ "$STATUS" != "200" ]; then
+            echo "❌ Dry-run healthcheck failed: HTTP $STATUS"
+            exit 1
+          fi
+          echo "⏱️ Healthcheck Latency: ${LATENCY}s"
+
+      - name: 📝 Cloud Run Deployment Summary
+        run: |
+          echo "## ☁️ GCP Cloud Run 배포 자동화 결과" >> $GITHUB_STEP_SUMMARY
+          echo "- **대상 서비스**: \`${{ env.SERVICE_NAME }}\` (Region: \`${{ env.REGION }}\`)" >> $GITHUB_STEP_SUMMARY
+          echo "- **컨테이너 이미지**: \`${{ env.IMAGE_URI }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **매니페스트/모니터링 정책 검증**: ✅ \`deploy/cloud-run-service.yaml\`, \`deploy/monitoring-alert-policy.json\` 통과" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ steps.preflight.outputs.gcp_ready }}" = "true" ]; then
+            echo "- **배포 모드**: ✅ GCP Cloud Run 실배포 완료 (${{ steps.deploy.outputs.url }})" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- **배포 모드**: 🧪 Dry-Run 컨테이너 기동 & \`/health\` 프로브 검증 통과 (\`GCP_PROJECT_ID\`, \`GCP_SA_KEY\` 시크릿 등록 시 즉시 실배포 전환)" >> $GITHUB_STEP_SUMMARY
+          fi

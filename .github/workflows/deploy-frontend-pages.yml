@@ -1,0 +1,61 @@
+name: Deploy Frontend to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/deploy-frontend-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: 'pages-production'
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: 🌐 Build & Deploy Frontend (GitHub Pages)
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 📦 Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci || npm install
+
+      - name: 🏗️ Build Frontend (Vite)
+        working-directory: frontend
+        run: npm run build
+
+      - name: 📄 Add SPA 404 Fallback & .nojekyll
+        run: |
+          cp frontend/dist/index.html frontend/dist/404.html
+          touch frontend/dist/.nojekyll
+
+      - name: 🚀 Deploy to gh-pages Branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./frontend/dist
+          publish_branch: gh-pages
+          keep_files: true
+          commit_message: 'chore(pages): deploy frontend production build'
+
+      - name: 📝 Deployment Summary
+        run: |
+          echo "## 🌐 프론트엔드 프로덕션 배포 완료" >> $GITHUB_STEP_SUMMARY
+          echo "- **라이브 URL**: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/" >> $GITHUB_STEP_SUMMARY
+          echo "- **배포 브랜치**: \`gh-pages\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **커밋**: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
