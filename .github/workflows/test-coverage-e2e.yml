@@ -1,0 +1,102 @@
+name: Jest Coverage (80%+) & Playwright E2E CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  jest-coverage:
+    name: 🧪 Backend Jest Unit Tests & 80%+ Coverage
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: 📦 Install Backend Dependencies
+        run: npm ci || npm install
+
+      - name: 🧪 Run Jest with 80% Coverage Threshold
+        run: npm run test:coverage
+
+      - name: 📊 Publish Coverage Summary
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const summary = JSON.parse(fs.readFileSync('coverage/coverage-summary.json', 'utf8')).total;
+          const md = [
+            '## 🧪 Jest 단위 테스트 커버리지 리포트 (임계치: 80%)',
+            '',
+            '| 지표 | 달성률 | 커버 / 전체 | 판정 |',
+            '| :--- | :---: | :---: | :---: |',
+            `| **Statements** | **${summary.statements.pct}%** | ${summary.statements.covered}/${summary.statements.total} | ${summary.statements.pct >= 80 ? '✅ PASS' : '❌ FAIL'} |`,
+            `| **Branches** | **${summary.branches.pct}%** | ${summary.branches.covered}/${summary.branches.total} | ${summary.branches.pct >= 80 ? '✅ PASS' : '❌ FAIL'} |`,
+            `| **Functions** | **${summary.functions.pct}%** | ${summary.functions.covered}/${summary.functions.total} | ${summary.functions.pct >= 80 ? '✅ PASS' : '❌ FAIL'} |`,
+            `| **Lines** | **${summary.lines.pct}%** | ${summary.lines.covered}/${summary.lines.total} | ${summary.lines.pct >= 80 ? '✅ PASS' : '❌ FAIL'} |`,
+          ].join('\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
+          EOF
+
+      - name: 📤 Upload Jest Coverage Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jest-coverage
+          path: backend/coverage/
+          retention-days: 14
+
+  playwright-e2e:
+    name: 🎭 Frontend Playwright E2E & Failure Screenshot Artifact
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 📦 Install Frontend Dependencies
+        run: npm ci || npm install
+
+      - name: 🌐 Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: 🏗️ Build Frontend for Preview Server
+        run: npm run build
+
+      - name: 🎭 Run Playwright E2E Scenario
+        run: npm run test:e2e
+
+      - name: 📤 Upload Playwright Report & Failure Screenshots Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-artifacts
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 14
