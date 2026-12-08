@@ -7,7 +7,16 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Check,
+  Clock,
+  Trash2,
+} from 'lucide-react';
 import { TaskItem, getTodayDateStr } from '../store/flowPlanStore';
+import { THEME } from '../theme/tokens';
 
 interface CalendarScreenProps {
   accessToken: string;
@@ -34,7 +43,6 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
   const [selectedDateStr, setSelectedDateStr] = useState(todayStr);
   const [isRescheduling, setIsRescheduling] = useState(false);
 
-  // 선택 날짜 빠른 할 일 추가 입력 상태
   const [quickTitle, setQuickTitle] = useState('');
   const [quickMinutes, setQuickMinutes] = useState('30');
 
@@ -49,9 +57,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
     try {
       const moved = onRescheduleDelayed();
       if (moved > 0) {
-        alert(
-          `🎉 완료하지 못한 학습 ${moved}개가 오늘부터 남은 일정으로 균등 재조정되었습니다!`
-        );
+        alert(`완료하지 못한 학습 ${moved}개를 오늘부터 남은 일정으로 재조정했습니다.`);
       }
     } finally {
       setIsRescheduling(false);
@@ -76,7 +82,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
     setSelectedDateStr(getTodayDateStr());
   };
 
-  const daysArray = [];
+  const daysArray: Array<number | null> = [];
   for (let i = 0; i < firstDayIndex; i++) daysArray.push(null);
   for (let d = 1; d <= lastDate; d++) daysArray.push(d);
 
@@ -84,12 +90,10 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* 1. 상단 타이틀 & + 새 목표 버튼 */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Text style={styles.subTag}>YOUR STUDY SCHEDULE</Text>
           <Text style={styles.title}>학습 캘린더</Text>
-          <Text style={styles.desc}>하루하루의 계획이 쌓여 목표를 이뤄요.</Text>
+          <Text style={styles.desc}>날짜별 학습 일정을 확인하고 직접 추가할 수 있습니다.</Text>
         </View>
         {onNavigateToGoalCreate && (
           <TouchableOpacity
@@ -97,22 +101,20 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
             onPress={onNavigateToGoalCreate}
             activeOpacity={0.85}
           >
-            <Text style={styles.newGoalBtnText}>+ 새 목표</Text>
+            <Plus size={14} color="#FFFFFF" strokeWidth={2.25} />
+            <Text style={styles.newGoalBtnText}>새 목표</Text>
           </TouchableOpacity>
         )}
       </View>
 
-      {/* 2. 미완료 학습 안내 배너 */}
       {delayedCount > 0 && (
         <View style={styles.rescheduleBanner}>
           <View style={styles.clockBadge}>
-            <Text style={styles.clockIcon}>⏱</Text>
+            <Clock size={17} color={THEME.warnAccent} strokeWidth={2} />
           </View>
           <View style={styles.rescheduleContent}>
-            <Text style={styles.rescheduleTitle}>완료하지 못한 학습이 {delayedCount}개 있어요</Text>
-            <Text style={styles.rescheduleDesc}>
-              일정을 다시 나누어 부담 없이 이어가세요.
-            </Text>
+            <Text style={styles.rescheduleTitle}>완료하지 못한 학습이 {delayedCount}개 있습니다</Text>
+            <Text style={styles.rescheduleDesc}>남은 기간에 맞게 일정을 다시 배치해 보세요.</Text>
           </View>
           <TouchableOpacity
             style={styles.rescheduleAction}
@@ -121,53 +123,50 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
             disabled={isRescheduling}
           >
             <Text style={styles.rescheduleActionText}>
-              {isRescheduling ? '재조정 중...' : '일정 재조정하기 ➔'}
+              {isRescheduling ? '재조정 중...' : '재조정'}
             </Text>
           </TouchableOpacity>
         </View>
       )}
 
-      {/* 3. 캘린더 카드 */}
       <View style={styles.calendarCard}>
-        {/* 달력 컨트롤 바 */}
         <View style={styles.monthControlRow}>
           <Text style={styles.monthTitle}>
             {year}년 {month + 1}월
           </Text>
           <View style={styles.monthActions}>
-            <TouchableOpacity style={styles.todayBtn} onPress={goToday}>
+            <TouchableOpacity style={styles.todayBtn} onPress={goToday} activeOpacity={0.75}>
               <Text style={styles.todayBtnText}>오늘</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.navBtn} onPress={prevMonth}>
-              <Text style={styles.navBtnText}>‹</Text>
+            <TouchableOpacity style={styles.navBtn} onPress={prevMonth} activeOpacity={0.75}>
+              <ChevronLeft size={16} color={THEME.ink} strokeWidth={2} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.navBtn} onPress={nextMonth}>
-              <Text style={styles.navBtnText}>›</Text>
+            <TouchableOpacity style={styles.navBtn} onPress={nextMonth} activeOpacity={0.75}>
+              <ChevronRight size={16} color={THEME.ink} strokeWidth={2} />
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* 요일 헤더 */}
         <View style={styles.weekHeader}>
           {['일', '월', '화', '수', '목', '금', '토'].map((w, idx) => (
-            <Text
-              key={w}
-              style={[styles.weekDayText, idx === 0 && styles.sundayText]}
-            >
+            <Text key={w} style={[styles.weekDayText, idx === 0 && styles.sundayText]}>
               {w}
             </Text>
           ))}
         </View>
 
-        {/* 날짜 그리드 */}
         <View style={styles.datesGrid}>
           {daysArray.map((d, index) => {
             if (d === null) {
               return <View key={`empty-${index}`} style={styles.dateCell} />;
             }
 
-            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(
+              2,
+              '0'
+            )}`;
             const isSelected = dateStr === selectedDateStr;
+            const isToday = dateStr === todayStr;
             const dateTasks = tasks.filter(t => t.scheduledDate === dateStr);
 
             return (
@@ -177,21 +176,29 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
                 onPress={() => setSelectedDateStr(dateStr)}
                 activeOpacity={0.7}
               >
-                <View style={[styles.dateNumberWrapper, isSelected && styles.dateNumberWrapperSelected]}>
-                  <Text style={[styles.dateText, isSelected && styles.dateTextSelected]}>
+                <View
+                  style={[
+                    styles.dateNumberWrapper,
+                    isToday && !isSelected && styles.dateNumberToday,
+                    isSelected && styles.dateNumberSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dateText,
+                      isToday && !isSelected && styles.dateTextToday,
+                      isSelected && styles.dateTextSelected,
+                    ]}
+                  >
                     {d}
                   </Text>
                 </View>
 
-                {/* Task 컬러 닷 표시 */}
                 <View style={styles.dotsRow}>
                   {dateTasks.slice(0, 3).map(t => (
                     <View
                       key={t.id}
-                      style={[
-                        styles.taskDot,
-                        { backgroundColor: t.goalColor || '#4F46E5' },
-                      ]}
+                      style={[styles.taskDot, { backgroundColor: t.goalColor || THEME.accent }]}
                     />
                   ))}
                 </View>
@@ -201,69 +208,28 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
         </View>
       </View>
 
-      {/* 4. 선택한 날의 일정 목록 + 빠른 추가 */}
       <View style={styles.dayTasksSection}>
-        <View style={styles.dayTasksHeader}>
-          <Text style={styles.dayTasksTitle}>
-            {selectedDateStr} 일정 ({selectedDateTasks.length})
-          </Text>
-        </View>
+        <Text style={styles.dayTasksTitle}>
+          {selectedDateStr} 일정 ({selectedDateTasks.length})
+        </Text>
 
-        {/* 선택한 날짜에 빠른 할 일 추가 바 */}
-        <View
-          style={{
-            flexDirection: 'row',
-            gap: 8,
-            marginBottom: 12,
-            alignItems: 'center',
-          }}
-        >
+        <View style={styles.quickAddRow}>
           <TextInput
-            style={{
-              flex: 1,
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#E2E8F0',
-              borderRadius: 12,
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              fontSize: 13,
-              color: '#0F172A',
-            }}
+            style={styles.quickTitleInput}
             value={quickTitle}
             onChangeText={setQuickTitle}
-            placeholder={`${selectedDateStr} 할 일 빠른 추가...`}
-            placeholderTextColor="#94A3B8"
+            placeholder={`${selectedDateStr} 할 일 빠르게 추가`}
+            placeholderTextColor={THEME.inkSubtle}
           />
           <TextInput
-            style={{
-              width: 58,
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#E2E8F0',
-              borderRadius: 12,
-              paddingHorizontal: 8,
-              paddingVertical: 10,
-              fontSize: 13,
-              color: '#0F172A',
-              textAlign: 'center',
-            }}
+            style={styles.quickMinInput}
             value={quickMinutes}
             onChangeText={setQuickMinutes}
             keyboardType="number-pad"
             placeholder="분"
           />
-          <TouchableOpacity
-            style={{
-              backgroundColor: '#4F46E5',
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderRadius: 12,
-            }}
-            onPress={handleQuickAdd}
-            activeOpacity={0.85}
-          >
-            <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>추가</Text>
+          <TouchableOpacity style={styles.quickAddBtn} onPress={handleQuickAdd} activeOpacity={0.85}>
+            <Text style={styles.quickAddBtnText}>추가</Text>
           </TouchableOpacity>
         </View>
 
@@ -280,48 +246,33 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
                   onPress={() => onToggleTask(task.id)}
                   activeOpacity={0.7}
                 >
-                  <View
-                    style={[
-                      styles.checkbox,
-                      task.isDone && styles.checkboxChecked,
-                    ]}
-                  >
-                    {task.isDone && <Text style={styles.checkIcon}>✓</Text>}
+                  <View style={[styles.checkbox, task.isDone && styles.checkboxChecked]}>
+                    {task.isDone && <Check size={13} color="#FFFFFF" strokeWidth={2.75} />}
                   </View>
 
                   <View style={styles.taskInfo}>
-                    <Text
-                      style={[
-                        styles.taskTitle,
-                        task.isDone && styles.taskTitleDone,
-                      ]}
-                    >
+                    <Text style={[styles.taskTitle, task.isDone && styles.taskTitleDone]}>
                       {task.title}
                     </Text>
                     <View style={styles.taskMetaRow}>
                       <View
-                        style={[
-                          styles.goalColorDot,
-                          { backgroundColor: task.goalColor || '#4F46E5' },
-                        ]}
+                        style={[styles.goalColorDot, { backgroundColor: task.goalColor || THEME.accent }]}
                       />
                       <Text style={styles.goalNameText}>{task.goalName}</Text>
-                      <Text style={styles.metaSeparator}>•</Text>
-                      <Text style={styles.durationText}>⏱ {task.durationMinutes}분</Text>
+                      <Text style={styles.metaSeparator}>·</Text>
+                      <Text style={styles.durationText}>{task.durationMinutes}분</Text>
                     </View>
                   </View>
 
                   <TouchableOpacity
                     onPress={() => onDeleteTask(task.id)}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+                    style={styles.deleteBtn}
                     activeOpacity={0.7}
                   >
-                    <Text style={{ fontSize: 12, color: '#94A3B8', fontWeight: '700' }}>삭제</Text>
+                    <Trash2 size={15} color={THEME.inkSubtle} strokeWidth={1.75} />
                   </TouchableOpacity>
                 </TouchableOpacity>
-                {idx < selectedDateTasks.length - 1 && (
-                  <View style={styles.taskDivider} />
-                )}
+                {idx < selectedDateTasks.length - 1 && <View style={styles.taskDivider} />}
               </View>
             ))}
           </View>
@@ -332,111 +283,64 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 110,
-  },
+  container: { flex: 1, backgroundColor: THEME.bg },
+  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 110 },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: 18,
   },
-  headerLeft: {
-    flex: 1,
-  },
-  subTag: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#4F46E5',
-    letterSpacing: 1.2,
-    marginBottom: 6,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  desc: {
-    fontSize: 13,
-    color: '#64748B',
-  },
+  headerLeft: { flex: 1, paddingRight: 10 },
+  title: { fontSize: 22, fontWeight: '700', color: THEME.ink, letterSpacing: -0.4, marginBottom: 4 },
+  desc: { fontSize: 13.5, color: THEME.inkSecondary },
   newGoalBtn: {
-    backgroundColor: '#4F46E5',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-  },
-  newGoalBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  rescheduleBanner: {
-    backgroundColor: '#FFFBEB',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: '#FEF3C7',
-    padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 18,
-    shadowColor: '#F59E0B',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
+    gap: 5,
+    backgroundColor: THEME.primary,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  newGoalBtnText: { fontSize: 12.5, fontWeight: '600', color: '#FFFFFF' },
+  rescheduleBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: THEME.warnBg,
+    borderWidth: 1,
+    borderColor: THEME.warnBorder,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+    gap: 12,
   },
   clockBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#FDE68A',
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: '#FFEDD5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
   },
-  clockIcon: {
-    fontSize: 16,
-  },
-  rescheduleContent: {
-    flex: 1,
-  },
-  rescheduleTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#92400E',
-    marginBottom: 2,
-  },
-  rescheduleDesc: {
-    fontSize: 11,
-    color: '#B45309',
-  },
+  rescheduleContent: { flex: 1 },
+  rescheduleTitle: { fontSize: 13.5, fontWeight: '700', color: THEME.warnText, marginBottom: 2 },
+  rescheduleDesc: { fontSize: 12, color: THEME.warnAccent },
   rescheduleAction: {
-    marginLeft: 8,
-  },
-  rescheduleActionText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#B45309',
-  },
-  calendarCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 18,
+    backgroundColor: THEME.surface,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    elevation: 2,
+    borderColor: THEME.warnBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  rescheduleActionText: { fontSize: 12, fontWeight: '700', color: THEME.warnText },
+  calendarCard: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 18,
     marginBottom: 20,
   },
   monthControlRow: {
@@ -445,209 +349,132 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  monthTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  monthActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
+  monthTitle: { fontSize: 17, fontWeight: '700', color: THEME.ink },
+  monthActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   todayBtn: {
+    backgroundColor: THEME.bg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: THEME.border,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
   },
-  todayBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-  },
+  todayBtnText: { fontSize: 12, fontWeight: '600', color: THEME.ink },
   navBtn: {
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
     borderRadius: 8,
+    backgroundColor: THEME.bg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: THEME.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navBtnText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  weekHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderColor: '#F8FAFC',
-    marginBottom: 8,
-  },
+  weekHeader: { flexDirection: 'row', marginBottom: 10 },
   weekDayText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#64748B',
-    width: 36,
+    width: '14.28%',
     textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.inkMuted,
   },
-  sundayText: {
-    color: '#EF4444',
-  },
-  datesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
+  sundayText: { color: THEME.dangerText },
+  datesGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   dateCell: {
     width: '14.28%',
-    height: 52,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 2,
+    paddingVertical: 6,
     borderRadius: 10,
   },
-  dateCellSelected: {
-    backgroundColor: '#EEF2FF',
-  },
+  dateCellSelected: { backgroundColor: THEME.bg },
   dateNumberWrapper: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dateNumberWrapperSelected: {
-    backgroundColor: '#4F46E5',
+  dateNumberToday: {
+    borderWidth: 1.5,
+    borderColor: THEME.accent,
   },
-  dateText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  dateTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  dotsRow: {
-    flexDirection: 'row',
-    gap: 3,
-    marginTop: 3,
-    height: 5,
-    alignItems: 'center',
-  },
-  taskDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-  },
-  dayTasksSection: {
-    marginBottom: 20,
-  },
-  dayTasksHeader: {
-    marginBottom: 10,
-  },
-  dayTasksTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-  },
-  emptyText: {
-    fontSize: 13,
-    color: '#94A3B8',
-  },
-  taskCardList: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    elevation: 2,
-  },
-  taskItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#CBD5E1',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  checkboxChecked: {
-    backgroundColor: '#4F46E5',
-    borderColor: '#4F46E5',
-  },
-  checkIcon: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  taskInfo: {
+  dateNumberSelected: { backgroundColor: THEME.primary },
+  dateText: { fontSize: 13, fontWeight: '500', color: THEME.ink },
+  dateTextToday: { color: THEME.accentText, fontWeight: '700' },
+  dateTextSelected: { color: '#FFFFFF', fontWeight: '700' },
+  dotsRow: { flexDirection: 'row', gap: 3, marginTop: 4, height: 6 },
+  taskDot: { width: 5, height: 5, borderRadius: 2.5 },
+  dayTasksSection: { gap: 12 },
+  dayTasksTitle: { fontSize: 16, fontWeight: '700', color: THEME.ink },
+  quickAddRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  quickTitleInput: {
     flex: 1,
+    height: 42,
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 13.5,
+    color: THEME.ink,
   },
-  taskTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 4,
+  quickMinInput: {
+    width: 56,
+    height: 42,
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    fontSize: 13,
+    color: THEME.ink,
+    textAlign: 'center',
   },
-  taskTitleDone: {
-    textDecorationLine: 'line-through',
-    color: '#94A3B8',
-  },
-  taskMetaRow: {
-    flexDirection: 'row',
+  quickAddBtn: {
+    height: 42,
+    backgroundColor: THEME.primary,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  goalColorDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 6,
+  quickAddBtnText: { fontSize: 13, fontWeight: '600', color: '#FFFFFF' },
+  emptyCard: {
+    backgroundColor: THEME.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    paddingVertical: 28,
+    alignItems: 'center',
   },
-  goalNameText: {
-    fontSize: 11,
-    color: '#64748B',
-    fontWeight: '500',
+  emptyText: { fontSize: 13, color: THEME.inkMuted },
+  taskCardList: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
   },
-  metaSeparator: {
-    fontSize: 10,
-    color: '#CBD5E1',
-    marginHorizontal: 6,
+  taskItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 12 },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: THEME.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  durationText: {
-    fontSize: 11,
-    color: '#64748B',
-  },
-  chevron: {
-    fontSize: 18,
-    color: '#CBD5E1',
-    marginLeft: 10,
-  },
-  taskDivider: {
-    height: 1,
-    backgroundColor: '#F8FAFC',
-  },
+  checkboxChecked: { backgroundColor: THEME.accent, borderColor: THEME.accent },
+  taskInfo: { flex: 1 },
+  taskTitle: { fontSize: 14, fontWeight: '600', color: THEME.ink, marginBottom: 4 },
+  taskTitleDone: { textDecorationLine: 'line-through', color: THEME.inkSubtle },
+  taskMetaRow: { flexDirection: 'row', alignItems: 'center' },
+  goalColorDot: { width: 7, height: 7, borderRadius: 3.5, marginRight: 6 },
+  goalNameText: { fontSize: 12, color: THEME.inkSecondary },
+  metaSeparator: { fontSize: 12, color: THEME.inkSubtle, marginHorizontal: 6 },
+  durationText: { fontSize: 12, color: THEME.inkMuted },
+  deleteBtn: { padding: 6 },
+  taskDivider: { height: 1, backgroundColor: THEME.border },
 });

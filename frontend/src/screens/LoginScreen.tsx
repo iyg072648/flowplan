@@ -7,7 +7,9 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+import { BookOpen, ArrowRight, User, Target } from 'lucide-react';
 import { getApiBaseUrl } from '../store/flowPlanStore';
+import { THEME } from '../theme/tokens';
 
 interface LoginScreenProps {
   onLoginSuccess: (payload: { token: string; nickname: string; targetExam: string }) => void;
@@ -24,7 +26,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     const trimmedGoal = targetExam.trim();
 
     if (!trimmedName) {
-      setErrorMsg('사용하실 닉네임을 입력해 주세요.');
+      setErrorMsg('사용하실 이름을 입력해 주세요.');
       return;
     }
 
@@ -35,7 +37,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       const apiBase = getApiBaseUrl();
       let accessToken = `fp_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
-      // 백엔드 서버가 구성된 경우 서버 인증과 동기화 시도
       if (apiBase) {
         try {
           const response = await fetch(`${apiBase}/api/auth/kakao`, {
@@ -50,7 +51,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             }
           }
         } catch {
-          // 서버 미연결 시 로컬 세션 토큰으로 계속 진행
+          // 서버 미연결 시 로컬 영속 세션으로 계속 진행
         }
       }
 
@@ -66,53 +67,63 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
   return (
     <View style={styles.container}>
-      {/* 상단 브랜딩 영역 */}
-      <View style={styles.brandSection}>
-        <View style={styles.logoCircle}>
-          <Text style={styles.logoIcon}>✦</Text>
+      {/* 상단 브랜드 마크 */}
+      <View style={styles.headerBlock}>
+        <View style={styles.brandRow}>
+          <View style={styles.brandMark}>
+            <BookOpen size={18} color="#FFFFFF" strokeWidth={2} />
+          </View>
+          <Text style={styles.brandName}>FlowPlan</Text>
         </View>
-        <Text style={styles.logoText}>FlowPlan</Text>
-        <Text style={styles.tagline}>
-          학습 범위를 일별 일정으로 나누고{'\n'}끝까지 완주하는 스마트 플래너
+
+        <Text style={styles.headline}>오늘의 공부를{'\n'}차분하게 시작하세요</Text>
+        <Text style={styles.subcopy}>
+          공부할 분량을 날짜별로 나누고, 매일의 집중 기록을 한곳에 쌓아둡니다.
         </Text>
       </View>
 
-      {/* 입력 폼 영역 */}
-      <View style={styles.formSection}>
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>
-            닉네임 <Text style={styles.required}>*</Text>
+      {/* 입력 폼 */}
+      <View style={styles.formBlock}>
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>
+            이름 또는 닉네임 <Text style={styles.requiredMark}>*</Text>
           </Text>
-          <TextInput
-            style={styles.input}
-            value={nickname}
-            onChangeText={text => {
-              setNickname(text);
-              if (errorMsg) setErrorMsg('');
-            }}
-            placeholder="예: 민수"
-            placeholderTextColor="#94A3B8"
-          />
+          <View style={styles.inputBox}>
+            <User size={16} color={THEME.inkMuted} strokeWidth={1.75} />
+            <TextInput
+              style={styles.input}
+              value={nickname}
+              onChangeText={text => {
+                setNickname(text);
+                if (errorMsg) setErrorMsg('');
+              }}
+              placeholder="예: 민수"
+              placeholderTextColor={THEME.inkSubtle}
+            />
+          </View>
         </View>
 
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>핵심 학습 목표 (선택)</Text>
-          <TextInput
-            style={styles.input}
-            value={targetExam}
-            onChangeText={setTargetExam}
-            placeholder="예: 정보처리기사 합격, 토익 900점"
-            placeholderTextColor="#94A3B8"
-          />
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>주요 학습 목표 (선택)</Text>
+          <View style={styles.inputBox}>
+            <Target size={16} color={THEME.inkMuted} strokeWidth={1.75} />
+            <TextInput
+              style={styles.input}
+              value={targetExam}
+              onChangeText={setTargetExam}
+              placeholder="예: 정보처리기사 실기, 토익 900점"
+              placeholderTextColor={THEME.inkSubtle}
+            />
+          </View>
         </View>
 
         {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
       </View>
 
-      {/* 하단 시작 버튼 */}
-      <View style={styles.actionSection}>
+      {/* 하단 액션 */}
+      <View style={styles.footerBlock}>
         <TouchableOpacity
-          style={styles.startButton}
+          style={styles.submitButton}
           onPress={handleStart}
           disabled={isLoading}
           activeOpacity={0.85}
@@ -120,12 +131,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           {isLoading ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.startButtonText}>FlowPlan 시작하기 ➔</Text>
+            <View style={styles.submitButtonInner}>
+              <Text style={styles.submitButtonText}>플래너 시작하기</Text>
+              <ArrowRight size={17} color="#FFFFFF" strokeWidth={2} />
+            </View>
           )}
         </TouchableOpacity>
 
-        <Text style={styles.termsText}>
-          입력한 목표와 학습 기록은 기기에 안전하게 자동 저장됩니다.
+        <Text style={styles.footnote}>
+          모든 목표와 학습 기록은 브라우저에 자동 저장됩니다.
         </Text>
       </View>
     </View>
@@ -135,106 +149,109 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: THEME.surface,
     justifyContent: 'space-between',
-    paddingHorizontal: 28,
-    paddingVertical: 48,
+    paddingHorizontal: 32,
+    paddingVertical: 44,
   },
-  brandSection: {
+  headerBlock: {
+    marginTop: 4,
+  },
+  brandRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
+    gap: 10,
+    marginBottom: 28,
   },
-  logoCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: '#4F46E5',
+  brandMark: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: THEME.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
-    shadowColor: '#4F46E5',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
-    shadowRadius: 12,
-    elevation: 4,
   },
-  logoIcon: {
-    color: '#FFFFFF',
+  brandName: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: THEME.ink,
+    letterSpacing: -0.3,
+  },
+  headline: {
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '700',
+    color: THEME.ink,
+    lineHeight: 35,
+    letterSpacing: -0.6,
+    marginBottom: 10,
   },
-  logoText: {
-    fontSize: 34,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.8,
-    marginBottom: 8,
-  },
-  tagline: {
+  subcopy: {
     fontSize: 14,
-    color: '#64748B',
-    textAlign: 'center',
+    color: THEME.inkSecondary,
     lineHeight: 21,
   },
-  formSection: {
-    width: '100%',
-    gap: 16,
+  formBlock: {
+    gap: 18,
+    marginVertical: 28,
   },
-  inputGroup: {
-    width: '100%',
+  fieldGroup: {
+    gap: 8,
   },
-  label: {
+  fieldLabel: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-    marginBottom: 8,
+    fontWeight: '600',
+    color: THEME.ink,
   },
-  required: {
-    color: '#EF4444',
+  requiredMark: {
+    color: THEME.warnAccent,
+  },
+  inputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 46,
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
   },
   input: {
-    width: '100%',
-    height: 48,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    paddingHorizontal: 14,
+    flex: 1,
     fontSize: 14,
-    color: '#0F172A',
+    color: THEME.ink,
+    height: '100%',
   },
   errorText: {
     fontSize: 12.5,
-    color: '#EF4444',
+    color: THEME.dangerText,
     fontWeight: '600',
   },
-  actionSection: {
-    width: '100%',
-    alignItems: 'center',
+  footerBlock: {
+    gap: 14,
   },
-  startButton: {
+  submitButton: {
     width: '100%',
-    height: 52,
-    backgroundColor: '#4F46E5',
-    borderRadius: 14,
+    height: 48,
+    backgroundColor: THEME.primary,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 14,
-    shadowColor: '#4F46E5',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 4,
   },
-  startButtonText: {
-    fontSize: 15.5,
-    fontWeight: '800',
+  submitButtonInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  submitButtonText: {
+    fontSize: 14.5,
+    fontWeight: '600',
     color: '#FFFFFF',
+    letterSpacing: -0.2,
   },
-  termsText: {
+  footnote: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: THEME.inkMuted,
     textAlign: 'center',
-    lineHeight: 18,
   },
 });

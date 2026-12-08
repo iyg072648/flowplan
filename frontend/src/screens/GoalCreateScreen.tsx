@@ -8,12 +8,14 @@ import {
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
+import { ChevronLeft, ArrowRight, Check } from 'lucide-react';
 import {
   getTodayDateStr,
   addDaysToDateStr,
   generateScheduleDates,
   getApiBaseUrl,
 } from '../store/flowPlanStore';
+import { THEME } from '../theme/tokens';
 
 interface GoalCreateScreenProps {
   accessToken: string;
@@ -39,16 +41,12 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
   const todayStr = getTodayDateStr();
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  // Step 1: 목표 기본 정보 (더미 기본값 제거, 사용자가 직접 입력)
   const [goalName, setGoalName] = useState('');
   const [endDate, setEndDate] = useState(() => addDaysToDateStr(todayStr, 14));
   const [dailyMinutes, setDailyMinutes] = useState('60');
   const [formError, setFormError] = useState('');
 
-  // Step 2: 학습 분량 입력
   const [materialsText, setMaterialsText] = useState('');
-
-  // Step 3: 일정 분할 로딩 및 결과
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [generatedTasks, setGeneratedTasks] = useState<
     Array<{
@@ -72,7 +70,6 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
     setStep(2);
   };
 
-  // 목표 자동 분할 실행 핸들러
   const handleGenerateSchedule = async () => {
     const materials = materialsText
       .split('\n')
@@ -117,24 +114,25 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
         }
       }
 
-      // 클라이언트 균등 분배 알고리즘 (오늘 ~ 목표 완료일 사이 자동 배정)
       const dates = generateScheduleDates(todayStr, endDate.trim(), materials.length);
-      const tasks = materials.map((m, i) => ({
-        title: m,
-        scheduled_date: dates[i],
-        duration_minutes: mins,
-        description: `${goalName.trim()} • 핵심 학습 및 정리`,
-      }));
-      setGeneratedTasks(tasks);
+      setGeneratedTasks(
+        materials.map((m, i) => ({
+          title: m,
+          scheduled_date: dates[i],
+          duration_minutes: mins,
+          description: `${goalName.trim()} · 핵심 학습`,
+        }))
+      );
     } catch {
       const dates = generateScheduleDates(todayStr, endDate.trim(), materials.length);
-      const tasks = materials.map((m, i) => ({
-        title: m,
-        scheduled_date: dates[i],
-        duration_minutes: mins,
-        description: `${goalName.trim()} • 핵심 학습 및 정리`,
-      }));
-      setGeneratedTasks(tasks);
+      setGeneratedTasks(
+        materials.map((m, i) => ({
+          title: m,
+          scheduled_date: dates[i],
+          duration_minutes: mins,
+          description: `${goalName.trim()} · 핵심 학습`,
+        }))
+      );
     } finally {
       setIsAiLoading(false);
     }
@@ -159,7 +157,7 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
           }),
         });
       } catch {
-        // 서버 미연결 시에도 로컬 영속 저장은 정상 반영
+        // 로컬 저장 유지
       }
     }
 
@@ -178,97 +176,67 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* 1. 상단 이전으로 돌아가기 링크 */}
       <TouchableOpacity style={styles.backLink} onPress={onCancel} activeOpacity={0.7}>
-        <Text style={styles.backLinkText}>‹ 대시보드로 돌아가기</Text>
+        <ChevronLeft size={16} color={THEME.inkSecondary} strokeWidth={2} />
+        <Text style={styles.backLinkText}>돌아가기</Text>
       </TouchableOpacity>
 
-      {/* 2. 헤더 타이틀 */}
-      <View style={styles.titleSection}>
-        <Text style={styles.subTag}>CREATE YOUR GOAL</Text>
-        <Text style={styles.title}>새로운 목표를 시작해 볼까요?</Text>
-        <Text style={styles.desc}>
-          목표를 정하면 FlowPlan이 매일의 학습으로 나눠드릴게요.
-        </Text>
+      <View style={styles.headerBlock}>
+        <Text style={styles.title}>새 목표 만들기</Text>
+        <Text style={styles.desc}>목표 기간과 공부할 목록을 입력하면 날짜별로 나누어 드립니다.</Text>
       </View>
 
-      {/* 3. 단계 인디케이터 (Stepper) */}
-      <View style={styles.stepperContainer}>
-        <View style={[styles.stepItem, step === 1 && styles.stepItemActive]}>
-          <Text style={[styles.stepNumber, step === 1 && styles.stepNumberActive]}>1</Text>
-          <Text style={[styles.stepLabel, step === 1 && styles.stepLabelActive]}>
-            목표 설정
-          </Text>
-        </View>
-
-        <View style={styles.stepLine} />
-
-        <View style={[styles.stepItem, step === 2 && styles.stepItemActive]}>
-          <Text style={[styles.stepNumber, step === 2 && styles.stepNumberActive]}>2</Text>
-          <Text style={[styles.stepLabel, step === 2 && styles.stepLabelActive]}>
-            학습 분량 입력
-          </Text>
-        </View>
-
-        <View style={styles.stepLine} />
-
-        <View style={[styles.stepItem, step === 3 && styles.stepItemActive]}>
-          <Text style={[styles.stepNumber, step === 3 && styles.stepNumberActive]}>3</Text>
-          <Text style={[styles.stepLabel, step === 3 && styles.stepLabelActive]}>
-            일정 생성
-          </Text>
-        </View>
-      </View>
-
-      {/* 4. Step 1: 목표 설정 폼 */}
-      {step === 1 && (
-        <View style={styles.formCard}>
-          <View style={styles.cardHeaderRow}>
-            <View style={styles.iconBadge}>
-              <Text style={styles.badgeIcon}>🎯</Text>
-            </View>
-            <View style={styles.cardHeaderText}>
-              <Text style={styles.cardHeaderTitle}>어떤 목표를 이루고 싶나요?</Text>
-              <Text style={styles.cardHeaderDesc}>
-                구체적인 목표일수록 더 좋은 계획을 세울 수 있어요.
+      {/* 단계 표시 */}
+      <View style={styles.stepper}>
+        {[
+          { num: 1, label: '목표 설정' },
+          { num: 2, label: '분량 입력' },
+          { num: 3, label: '일정 확인' },
+        ].map((item, idx) => (
+          <React.Fragment key={item.num}>
+            <View style={styles.stepItem}>
+              <View style={[styles.stepDot, step >= item.num && styles.stepDotActive]}>
+                <Text style={[styles.stepDotText, step >= item.num && styles.stepDotTextActive]}>
+                  {item.num}
+                </Text>
+              </View>
+              <Text style={[styles.stepLabel, step === item.num && styles.stepLabelActive]}>
+                {item.label}
               </Text>
             </View>
-          </View>
+            {idx < 2 && <View style={styles.stepLine} />}
+          </React.Fragment>
+        ))}
+      </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>
-              목표 이름 <Text style={styles.requiredStar}>*</Text>
-            </Text>
+      {step === 1 && (
+        <View style={styles.card}>
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>목표 이름 *</Text>
             <TextInput
-              style={styles.textInput}
+              style={styles.input}
               value={goalName}
               onChangeText={setGoalName}
-              placeholder="예: 수능 수학 Ⅰ 개념 완성하기"
-              placeholderTextColor="#94A3B8"
+              placeholder="예: 정보처리기사 실기 완독"
+              placeholderTextColor={THEME.inkSubtle}
             />
-            <Text style={styles.helperText}>나중에 알아보기 쉬운 이름으로 작성해 주세요.</Text>
           </View>
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>
-              목표 완료일 <Text style={styles.requiredStar}>*</Text>
-            </Text>
-            <View style={styles.dateInputWrapper}>
-              <TextInput
-                style={styles.dateTextInput}
-                value={endDate}
-                onChangeText={setEndDate}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor="#94A3B8"
-              />
-              <Text style={styles.calendarIcon}>📅</Text>
-            </View>
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>일일 권장 집중 시간 (분)</Text>
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>목표 완료일 (YYYY-MM-DD) *</Text>
             <TextInput
-              style={styles.textInput}
+              style={styles.input}
+              value={endDate}
+              onChangeText={setEndDate}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={THEME.inkSubtle}
+            />
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>과제당 권장 집중 시간 (분)</Text>
+            <TextInput
+              style={styles.input}
               value={dailyMinutes}
               onChangeText={setDailyMinutes}
               keyboardType="number-pad"
@@ -276,126 +244,99 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
             />
           </View>
 
-          {formError ? (
-            <Text style={{ color: '#EF4444', fontSize: 12.5, fontWeight: '600', marginBottom: 12 }}>
-              {formError}
-            </Text>
-          ) : null}
+          {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
 
           <View style={styles.footerRow}>
-            <Text style={styles.footerNotice}>언제든 계획을 다시 조정할 수 있어요.</Text>
-            <TouchableOpacity
-              style={styles.nextBtn}
-              onPress={handleGoStep2}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.nextBtnText}>다음 단계 ➔</Text>
+            <View />
+            <TouchableOpacity style={styles.primaryBtn} onPress={handleGoStep2} activeOpacity={0.85}>
+              <Text style={styles.primaryBtnText}>다음 단계</Text>
+              <ArrowRight size={15} color="#FFFFFF" strokeWidth={2} />
             </TouchableOpacity>
           </View>
         </View>
       )}
 
-      {/* 5. Step 2: 학습 분량 입력 폼 */}
       {step === 2 && (
-        <View style={styles.formCard}>
-          <View style={styles.cardHeaderRow}>
-            <View style={styles.iconBadge}>
-              <Text style={styles.badgeIcon}>📚</Text>
-            </View>
-            <View style={styles.cardHeaderText}>
-              <Text style={styles.cardHeaderTitle}>공부할 목차나 분량을 입력해 주세요</Text>
-              <Text style={styles.cardHeaderDesc}>
-                줄바꿈으로 각 단원을 구분하면 AI가 일별로 나눠드려요.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>교재 목차 / 단원 목록</Text>
+        <View style={styles.card}>
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>학습 단원 / 목차 (줄바꿈으로 구분)</Text>
             <TextInput
               style={styles.textArea}
               value={materialsText}
               onChangeText={setMaterialsText}
               multiline
-              numberOfLines={6}
-              placeholder="1단원 ...&#10;2단원 ..."
+              numberOfLines={7}
+              placeholder={'1장 요구사항 확인\n2장 데이터 입출력 구현\n3장 통합 구현'}
+              placeholderTextColor={THEME.inkSubtle}
             />
           </View>
 
-          {formError ? (
-            <Text style={{ color: '#EF4444', fontSize: 12.5, fontWeight: '600', marginBottom: 12 }}>
-              {formError}
-            </Text>
-          ) : null}
+          {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
 
           <View style={styles.footerRow}>
             <TouchableOpacity
-              style={styles.prevBtn}
+              style={styles.secondaryBtn}
               onPress={() => {
                 setFormError('');
                 setStep(1);
               }}
-              activeOpacity={0.85}
+              activeOpacity={0.8}
             >
-              <Text style={styles.prevBtnText}>‹ 이전 단계</Text>
+              <Text style={styles.secondaryBtnText}>이전</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.nextBtn}
+              style={styles.primaryBtn}
               onPress={handleGenerateSchedule}
               activeOpacity={0.85}
             >
-              <Text style={styles.nextBtnText}>AI 일정 생성하기 ✨</Text>
+              <Text style={styles.primaryBtnText}>일정 자동 분배</Text>
+              <ArrowRight size={15} color="#FFFFFF" strokeWidth={2} />
             </TouchableOpacity>
           </View>
         </View>
       )}
 
-      {/* 6. Step 3: AI 분할 결과 및 확인 */}
       {step === 3 && (
-        <View style={styles.formCard}>
-          <View style={styles.cardHeaderRow}>
-            <View style={[styles.iconBadge, { backgroundColor: '#EDE9FE' }]}>
-              <Text style={styles.badgeIcon}>✨</Text>
-            </View>
-            <View style={styles.cardHeaderText}>
-              <Text style={styles.cardHeaderTitle}>AI 맞춤형 일정 분할 완료</Text>
-              <Text style={styles.cardHeaderDesc}>
-                {goalName}을(를) 위한 일별 학습 계획이 완성되었습니다.
-              </Text>
-            </View>
-          </View>
-
+        <View style={styles.card}>
           {isAiLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#4F46E5" />
-              <Text style={styles.loadingText}>AI가 학습 일정을 분할하고 있습니다...</Text>
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="large" color={THEME.accent} />
+              <Text style={styles.loadingText}>일정을 분배하고 있습니다...</Text>
             </View>
           ) : (
-            <View>
-              <Text style={styles.previewTitle}>생성된 일별 학습 Task ({generatedTasks.length})</Text>
+            <View style={{ gap: 10 }}>
+              <Text style={styles.previewTitle}>
+                생성된 학습 일정 ({generatedTasks.length}개)
+              </Text>
               {generatedTasks.map((t, idx) => (
-                <View key={idx} style={styles.previewTaskItem}>
-                  <View style={styles.previewDateBadge}>
-                    <Text style={styles.previewDateText}>{t.scheduled_date}</Text>
+                <View key={idx} style={styles.previewRow}>
+                  <View style={styles.dateTag}>
+                    <Text style={styles.dateTagText}>{t.scheduled_date}</Text>
                   </View>
-                  <View style={styles.previewTaskInfo}>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.previewTaskTitle}>{t.title}</Text>
-                    <Text style={styles.previewTaskDesc}>
-                      ⏱ {t.duration_minutes}분 • {t.description}
-                    </Text>
+                    <Text style={styles.previewTaskMeta}>{t.duration_minutes}분</Text>
                   </View>
                 </View>
               ))}
 
-              <TouchableOpacity
-                style={[styles.nextBtn, { marginTop: 20, alignSelf: 'stretch' }]}
-                onPress={handleFinalSubmit}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.nextBtnText, { textAlign: 'center' }]}>
-                  캘린더에 일정 등록 완료 ➔
-                </Text>
-              </TouchableOpacity>
+              <View style={[styles.footerRow, { marginTop: 14 }]}>
+                <TouchableOpacity
+                  style={styles.secondaryBtn}
+                  onPress={() => setStep(2)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.secondaryBtnText}>수정하기</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.primaryBtn}
+                  onPress={handleFinalSubmit}
+                  activeOpacity={0.85}
+                >
+                  <Check size={15} color="#FFFFFF" strokeWidth={2.25} />
+                  <Text style={styles.primaryBtnText}>캘린더에 등록</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           )}
         </View>
@@ -405,272 +346,114 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 40,
-  },
-  backLink: {
-    marginBottom: 12,
-  },
-  backLinkText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  titleSection: {
-    marginBottom: 20,
-  },
-  subTag: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#4F46E5',
-    letterSpacing: 1.2,
-    marginBottom: 6,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  desc: {
-    fontSize: 13,
-    color: '#64748B',
-  },
-  stepperContainer: {
+  container: { flex: 1, backgroundColor: THEME.bg },
+  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 60 },
+  backLink: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 14 },
+  backLinkText: { fontSize: 13, fontWeight: '600', color: THEME.inkSecondary },
+  headerBlock: { marginBottom: 20 },
+  title: { fontSize: 22, fontWeight: '700', color: THEME.ink, letterSpacing: -0.4, marginBottom: 4 },
+  desc: { fontSize: 13.5, color: THEME.inkSecondary },
+  stepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: 20,
-    paddingHorizontal: 10,
-  },
-  stepItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: '#F1F5F9',
-  },
-  stepItemActive: {
-    backgroundColor: '#EEF2FF',
-  },
-  stepNumber: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#94A3B8',
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginRight: 6,
-  },
-  stepNumberActive: {
-    backgroundColor: '#4F46E5',
-  },
-  stepLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  stepLabelActive: {
-    color: '#4F46E5',
-  },
-  stepLine: {
-    flex: 1,
-    height: 2,
-    backgroundColor: '#E2E8F0',
-    marginHorizontal: 6,
-  },
-  formCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 22,
+    backgroundColor: THEME.surface,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    elevation: 2,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 20,
-  },
-  iconBadge: {
-    width: 42,
-    height: 42,
+    borderColor: THEME.border,
     borderRadius: 12,
-    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  stepItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: THEME.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
   },
-  badgeIcon: {
-    fontSize: 20,
-  },
-  cardHeaderText: {
-    flex: 1,
-  },
-  cardHeaderTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  cardHeaderDesc: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  inputGroup: {
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-    marginBottom: 6,
-  },
-  requiredStar: {
-    color: '#EF4444',
-  },
-  textInput: {
-    backgroundColor: '#F8FAFC',
+  stepDotActive: { backgroundColor: THEME.primary },
+  stepDotText: { fontSize: 11.5, fontWeight: '700', color: THEME.inkMuted },
+  stepDotTextActive: { color: '#FFFFFF' },
+  stepLabel: { fontSize: 12.5, fontWeight: '500', color: THEME.inkMuted },
+  stepLabelActive: { color: THEME.ink, fontWeight: '700' },
+  stepLine: { flex: 1, height: 1, backgroundColor: THEME.border, marginHorizontal: 10 },
+  card: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: '#0F172A',
+    borderColor: THEME.border,
+    padding: 22,
+    gap: 16,
   },
-  helperText: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: 4,
-  },
-  dateInputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+  fieldGroup: { gap: 8 },
+  label: { fontSize: 13, fontWeight: '600', color: THEME.ink },
+  input: {
+    height: 46,
+    backgroundColor: THEME.bg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
+    borderColor: THEME.border,
+    borderRadius: 10,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  dateTextInput: {
-    flex: 1,
     fontSize: 14,
-    color: '#0F172A',
-  },
-  calendarIcon: {
-    fontSize: 16,
+    color: THEME.ink,
   },
   textArea: {
-    backgroundColor: '#F8FAFC',
+    minHeight: 150,
+    backgroundColor: THEME.bg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
+    borderColor: THEME.border,
+    borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
-    color: '#0F172A',
-    minHeight: 120,
+    color: THEME.ink,
     textAlignVertical: 'top',
   },
-  footerRow: {
+  errorText: { fontSize: 12.5, fontWeight: '600', color: THEME.dangerText },
+  footerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+  primaryBtn: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderColor: '#F8FAFC',
-  },
-  footerNotice: {
-    fontSize: 11,
-    color: '#94A3B8',
-  },
-  nextBtn: {
-    backgroundColor: '#4F46E5',
+    gap: 6,
+    backgroundColor: THEME.primary,
     paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  nextBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  prevBtn: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: 12,
+    borderRadius: 10,
   },
-  prevBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#475569',
+  primaryBtnText: { fontSize: 13.5, fontWeight: '600', color: '#FFFFFF' },
+  secondaryBtn: {
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 10,
   },
-  loadingContainer: {
-    paddingVertical: 40,
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 14,
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '600',
-  },
-  previewTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 10,
-  },
-  previewTaskItem: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 8,
+  secondaryBtnText: { fontSize: 13.5, fontWeight: '600', color: THEME.ink },
+  loadingBox: { paddingVertical: 40, alignItems: 'center', gap: 12 },
+  loadingText: { fontSize: 13.5, color: THEME.inkSecondary },
+  previewTitle: { fontSize: 15, fontWeight: '700', color: THEME.ink, marginBottom: 4 },
+  previewRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 10,
+    padding: 12,
   },
-  previewDateBadge: {
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 8,
+  dateTag: {
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 8,
-    marginRight: 10,
+    borderRadius: 6,
   },
-  previewDateText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#4F46E5',
-  },
-  previewTaskInfo: {
-    flex: 1,
-  },
-  previewTaskTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 2,
-  },
-  previewTaskDesc: {
-    fontSize: 11,
-    color: '#64748B',
-  },
+  dateTagText: { fontSize: 11.5, fontWeight: '700', color: THEME.accentText },
+  previewTaskTitle: { fontSize: 13.5, fontWeight: '600', color: THEME.ink },
+  previewTaskMeta: { fontSize: 11.5, color: THEME.inkMuted, marginTop: 2 },
 });

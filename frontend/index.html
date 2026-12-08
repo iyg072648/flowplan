@@ -3,9 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>FlowPlan - AI 기반 적응형 스터디 플래너</title>
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <title>FlowPlan — 학습 플래너</title>
+    <link rel="icon" type="image/svg+xml" href="./vite.svg" />
+    <link
+      rel="stylesheet"
+      as="style"
+      crossorigin
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    />
     <style>
+      :root {
+        --bg-canvas: #F7F6F3;
+        --bg-surface: #FFFFFF;
+        --border-subtle: #E7E5E4;
+        --ink-primary: #18181B;
+        --ink-secondary: #52525B;
+        --ink-muted: #71717A;
+        --accent-forest: #14532D;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
       html, body, #root {
         width: 100%;
         height: 100%;
@@ -13,8 +33,34 @@
         padding: 0;
         display: flex;
         flex-direction: column;
-        background-color: #F8FAFC;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background-color: var(--bg-canvas);
+        color: var(--ink-primary);
+        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      body, button, input, textarea, div, span {
+        font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+      }
+
+      input:focus, textarea:focus {
+        outline: none !important;
+        border-color: #18181B !important;
+        background-color: #FFFFFF !important;
+        box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.06);
+      }
+
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #D6D3D1;
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
       }
     </style>
   </head>
@@ -23,4 +69,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

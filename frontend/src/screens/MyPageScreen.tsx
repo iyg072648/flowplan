@@ -7,7 +7,9 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
+import { Pencil, Plus, Trash2, LogOut, RotateCcw } from 'lucide-react';
 import { GoalItem, TaskItem } from '../store/flowPlanStore';
+import { THEME } from '../theme/tokens';
 
 interface MyPageScreenProps {
   nickname: string;
@@ -43,29 +45,28 @@ export const MyPageScreen: React.FC<MyPageScreenProps> = ({
   };
 
   const handleResetConfirm = () => {
-    if (typeof window !== 'undefined' && window.confirm('등록된 모든 목표, 일정, 학습 기록을 초기화할까요?')) {
+    if (
+      typeof window !== 'undefined' &&
+      window.confirm('등록된 모든 목표, 일정, 학습 기록을 초기화할까요?')
+    ) {
       onResetAllData();
     }
   };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* 1. 상단 타이틀 */}
       <View style={styles.titleSection}>
-        <Text style={styles.subTag}>MY SPACE</Text>
         <Text style={styles.title}>마이페이지</Text>
-        <Text style={styles.desc}>나의 프로필과 등록된 학습 목표를 관리해요.</Text>
+        <Text style={styles.desc}>프로필과 등록된 학습 목표를 관리합니다.</Text>
       </View>
 
-      {/* 2. 프로필 카드 */}
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{nickname.charAt(0) || '나'}</Text>
         </View>
         <View style={styles.profileInfo}>
-          <Text style={styles.learnerTag}>FLOWPLAN LEARNER</Text>
           <Text style={styles.nickname}>{nickname} 님</Text>
-          <Text style={styles.motto}>핵심 목표: {targetExam}</Text>
+          <Text style={styles.motto}>핵심 목표 · {targetExam}</Text>
         </View>
         <TouchableOpacity
           style={styles.editBtn}
@@ -76,11 +77,11 @@ export const MyPageScreen: React.FC<MyPageScreenProps> = ({
           }}
           activeOpacity={0.8}
         >
-          <Text style={styles.editBtnText}>{isEditing ? '취소' : '✏️ 프로필 수정'}</Text>
+          <Pencil size={13} color={THEME.ink} strokeWidth={2} />
+          <Text style={styles.editBtnText}>{isEditing ? '취소' : '수정'}</Text>
         </TouchableOpacity>
       </View>
 
-      {/* 프로필 인라인 수정 폼 */}
       {isEditing && (
         <View style={styles.editFormCard}>
           <Text style={styles.editFormLabel}>닉네임</Text>
@@ -102,24 +103,19 @@ export const MyPageScreen: React.FC<MyPageScreenProps> = ({
             onPress={handleSaveProfile}
             activeOpacity={0.85}
           >
-            <Text style={styles.saveProfileBtnText}>프로필 저장하기</Text>
+            <Text style={styles.saveProfileBtnText}>변경사항 저장</Text>
           </TouchableOpacity>
         </View>
       )}
 
-      {/* 3. 내 목표 목록 (실제 등록된 목표) */}
-      <View style={styles.goalsCard}>
+      <View style={styles.card}>
         <View style={styles.goalsHeader}>
-          <Text style={styles.goalsTitle}>
-            내 목표 <Text style={styles.goalsCount}>{goals.length}</Text>
-          </Text>
+          <Text style={styles.sectionTitle}>등록된 목표 ({goals.length})</Text>
         </View>
 
         {goals.length === 0 ? (
-          <View style={styles.emptyGoalsBox}>
-            <Text style={styles.emptyGoalsText}>
-              아직 등록된 목표가 없습니다. 아래 버튼으로 첫 목표를 만들어 보세요!
-            </Text>
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>아직 등록된 목표가 없습니다.</Text>
           </View>
         ) : (
           goals.map((goal, idx) => {
@@ -128,24 +124,22 @@ export const MyPageScreen: React.FC<MyPageScreenProps> = ({
             return (
               <View key={goal.id}>
                 <View style={styles.goalItem}>
-                  <View style={[styles.bookBadge, { backgroundColor: '#EEF2FF' }]}>
-                    <View style={[styles.colorCircle, { backgroundColor: goal.color }]} />
-                  </View>
+                  <View style={[styles.colorDot, { backgroundColor: goal.color }]} />
                   <View style={styles.goalInfo}>
                     <Text style={styles.goalTitleText}>{goal.name}</Text>
                     <Text style={styles.goalDescText}>
-                      완료 {doneCount}/{goalTasks.length}개 • 마감일 {goal.endDate}
+                      완료 {doneCount}/{goalTasks.length}개 · 마감 {goal.endDate}
                     </Text>
                   </View>
                   <TouchableOpacity
                     onPress={() => onDeleteGoal(goal.id)}
-                    style={styles.deleteGoalBtn}
+                    style={styles.deleteBtn}
                     activeOpacity={0.7}
                   >
-                    <Text style={styles.deleteGoalBtnText}>삭제</Text>
+                    <Trash2 size={15} color={THEME.inkMuted} strokeWidth={1.75} />
                   </TouchableOpacity>
                 </View>
-                {idx < goals.length - 1 && <View style={styles.goalDivider} />}
+                {idx < goals.length - 1 && <View style={styles.divider} />}
               </View>
             );
           })
@@ -156,30 +150,28 @@ export const MyPageScreen: React.FC<MyPageScreenProps> = ({
           onPress={onNavigateToGoalCreate}
           activeOpacity={0.8}
         >
-          <Text style={styles.addGoalBtnText}>+ 새 목표 추가하기</Text>
+          <Plus size={15} color={THEME.ink} strokeWidth={2} />
+          <Text style={styles.addGoalBtnText}>새 목표 추가하기</Text>
         </TouchableOpacity>
       </View>
 
-      {/* 4. 계정 설정 카드 */}
-      <View style={styles.settingsCard}>
-        <Text style={styles.settingsTitle}>계정 및 데이터 관리</Text>
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>데이터 및 계정</Text>
 
         <TouchableOpacity style={styles.settingRow} onPress={handleResetConfirm} activeOpacity={0.7}>
-          <View style={styles.settingRowLeft}>
-            <Text style={styles.settingIcon}>🗑️</Text>
+          <View style={styles.settingLeft}>
+            <RotateCcw size={16} color={THEME.inkSecondary} strokeWidth={1.85} />
             <Text style={styles.settingText}>전체 학습 데이터 초기화</Text>
           </View>
-          <Text style={styles.chevron}>›</Text>
         </TouchableOpacity>
 
-        <View style={styles.settingDivider} />
+        <View style={styles.divider} />
 
         <TouchableOpacity style={styles.settingRow} onPress={onLogout} activeOpacity={0.7}>
-          <View style={styles.settingRowLeft}>
-            <Text style={styles.settingIcon}>🚪</Text>
-            <Text style={[styles.settingText, { color: '#EF4444' }]}>로그아웃</Text>
+          <View style={styles.settingLeft}>
+            <LogOut size={16} color={THEME.dangerText} strokeWidth={1.85} />
+            <Text style={[styles.settingText, { color: THEME.dangerText }]}>로그아웃</Text>
           </View>
-          <Text style={styles.chevron}>›</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -187,128 +179,109 @@ export const MyPageScreen: React.FC<MyPageScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 110 },
+  container: { flex: 1, backgroundColor: THEME.bg },
+  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 110 },
   titleSection: { marginBottom: 20 },
-  subTag: { fontSize: 11, fontWeight: '800', color: '#4F46E5', letterSpacing: 1.2, marginBottom: 6 },
-  title: { fontSize: 22, fontWeight: '800', color: '#0F172A', marginBottom: 4 },
-  desc: { fontSize: 13, color: '#64748B' },
+  title: { fontSize: 22, fontWeight: '700', color: THEME.ink, letterSpacing: -0.4, marginBottom: 4 },
+  desc: { fontSize: 13.5, color: THEME.inkSecondary },
   profileCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 20,
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    elevation: 2,
+    marginBottom: 14,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#4F46E5',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: THEME.accentSoft,
+    borderWidth: 1,
+    borderColor: THEME.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
   },
-  avatarText: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
+  avatarText: { color: THEME.accentText, fontSize: 18, fontWeight: '700' },
   profileInfo: { flex: 1 },
-  learnerTag: { fontSize: 10, fontWeight: '800', color: '#4F46E5', letterSpacing: 1.0, marginBottom: 2 },
-  nickname: { fontSize: 17, fontWeight: '800', color: '#0F172A', marginBottom: 2 },
-  motto: { fontSize: 12, color: '#64748B' },
+  nickname: { fontSize: 16.5, fontWeight: '700', color: THEME.ink, marginBottom: 2 },
+  motto: { fontSize: 12.5, color: THEME.inkSecondary },
   editBtn: {
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  editBtnText: { fontSize: 11.5, fontWeight: '700', color: '#4F46E5' },
-  editFormCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 18,
-    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: THEME.bg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: THEME.border,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 9,
+  },
+  editBtnText: { fontSize: 12, fontWeight: '600', color: THEME.ink },
+  editFormCard: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 18,
+    marginBottom: 14,
     gap: 10,
   },
-  editFormLabel: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  editFormLabel: { fontSize: 12.5, fontWeight: '600', color: THEME.ink },
   editInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: THEME.bg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
+    borderColor: THEME.border,
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13.5,
-    color: '#0F172A',
+    color: THEME.ink,
   },
   saveProfileBtn: {
-    backgroundColor: '#4F46E5',
-    borderRadius: 12,
+    backgroundColor: THEME.primary,
+    borderRadius: 10,
     paddingVertical: 11,
     alignItems: 'center',
     marginTop: 4,
   },
-  saveProfileBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  goalsCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 20,
-    marginBottom: 16,
+  saveProfileBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600' },
+  card: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    elevation: 2,
+    borderColor: THEME.border,
+    padding: 20,
+    marginBottom: 14,
   },
-  goalsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  goalsTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
-  goalsCount: { color: '#4F46E5' },
-  emptyGoalsBox: { paddingVertical: 16, alignItems: 'center' },
-  emptyGoalsText: { fontSize: 12.5, color: '#94A3B8', textAlign: 'center' },
-  goalItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
-  bookBadge: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  colorCircle: { width: 14, height: 14, borderRadius: 7 },
+  goalsHeader: { marginBottom: 10 },
+  sectionTitle: { fontSize: 15.5, fontWeight: '700', color: THEME.ink, marginBottom: 8 },
+  emptyBox: { paddingVertical: 16, alignItems: 'center' },
+  emptyText: { fontSize: 13, color: THEME.inkMuted },
+  goalItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12 },
+  colorDot: { width: 10, height: 10, borderRadius: 5 },
   goalInfo: { flex: 1 },
-  goalTitleText: { fontSize: 14, fontWeight: '700', color: '#1E293B', marginBottom: 2 },
-  goalDescText: { fontSize: 11.5, color: '#64748B' },
-  deleteGoalBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#FEF2F2' },
-  deleteGoalBtnText: { fontSize: 11.5, fontWeight: '700', color: '#EF4444' },
-  goalDivider: { height: 1, backgroundColor: '#F1F5F9' },
+  goalTitleText: { fontSize: 14, fontWeight: '600', color: THEME.ink, marginBottom: 2 },
+  goalDescText: { fontSize: 12, color: THEME.inkMuted },
+  deleteBtn: { padding: 6 },
+  divider: { height: 1, backgroundColor: THEME.border },
   addGoalBtn: {
-    marginTop: 14,
-    backgroundColor: '#EEF2FF',
-    borderRadius: 14,
-    paddingVertical: 12,
+    marginTop: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  addGoalBtnText: { fontSize: 13, fontWeight: '800', color: '#4F46E5' },
-  settingsCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 20,
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: THEME.bg,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    elevation: 2,
+    borderColor: THEME.border,
+    borderRadius: 10,
+    paddingVertical: 11,
   },
-  settingsTitle: { fontSize: 15, fontWeight: '800', color: '#0F172A', marginBottom: 12 },
-  settingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
-  settingRowLeft: { flexDirection: 'row', alignItems: 'center' },
-  settingIcon: { fontSize: 16, marginRight: 10 },
-  settingText: { fontSize: 14, fontWeight: '600', color: '#334155' },
-  chevron: { fontSize: 18, color: '#CBD5E1' },
-  settingDivider: { height: 1, backgroundColor: '#F1F5F9' },
+  addGoalBtnText: { fontSize: 13, fontWeight: '600', color: THEME.ink },
+  settingRow: { paddingVertical: 13 },
+  settingLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  settingText: { fontSize: 14, fontWeight: '500', color: THEME.ink },
 });

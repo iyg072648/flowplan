@@ -8,6 +8,16 @@ import {
   useWindowDimensions,
   ActivityIndicator,
 } from 'react-native';
+import {
+  Timer,
+  ArrowRight,
+  Check,
+  Clock,
+  Calendar as CalendarIcon,
+  Plus,
+  Flame,
+  Compass,
+} from 'lucide-react';
 import { PomodoroTimerModal } from '../components/PomodoroTimerModal';
 import {
   TaskItem,
@@ -15,6 +25,7 @@ import {
   getTodayDateStr,
   addDaysToDateStr,
 } from '../store/flowPlanStore';
+import { THEME } from '../theme/tokens';
 
 interface HomeScreenProps {
   nickname: string;
@@ -77,7 +88,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     [sessions, todayStr]
   );
 
-  // 이번 주(일~토) 실제 학습 세션이 있는 요일 계산 및 연속 학습일(스트릭) 산출
   const { weekActivity, streakDays } = useMemo(() => {
     const studiedDates = new Set(
       sessions.filter(s => s.focusedMinutes > 0).map(s => s.date)
@@ -108,8 +118,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [sessions, tasks, todayStr]);
 
   const [isRescheduling, setIsRescheduling] = useState(false);
-
-  // 뽀모도로 타이머 상태
   const [isTimerModalOpen, setIsTimerModalOpen] = useState(false);
   const [timerTargetTask, setTimerTargetTask] = useState<{ id?: string; title: string }>({
     title: '오늘의 집중 학습',
@@ -142,16 +150,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     });
   };
 
-  // 동적 재조정 실행
   const handleReschedule = () => {
     if (isRescheduling) return;
     setIsRescheduling(true);
     try {
       const moved = onRescheduleDelayed();
       if (moved > 0) {
-        alert(
-          `🎉 밀린 학습 ${moved}개가 오늘부터 남은 일정으로 균등 재조정되었습니다!`
-        );
+        alert(`밀린 학습 ${moved}개를 오늘부터 남은 일정으로 재조정했습니다.`);
       }
     } finally {
       setIsRescheduling(false);
@@ -162,64 +167,61 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const totalCount = todayTasks.length;
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
-  // 컴포넌트 조각들
   const renderFocusHeroCard = () => (
     <View style={[styles.heroCard, isDesktop && styles.heroCardDesktop]}>
       <View style={styles.heroLeft}>
-        <View style={styles.focusPill}>
+        <View style={styles.focusBadge}>
           <View style={styles.focusDot} />
-          <Text style={styles.focusPillText}>TODAY'S FOCUS</Text>
+          <Text style={styles.focusBadgeText}>오늘의 집중</Text>
         </View>
         <Text style={[styles.heroTitle, isDesktop && styles.heroTitleDesktop]}>
-          오늘의 작은 성취가{'\n'}내일의 나를 만들어요.
+          오늘 할 일 {totalCount}개 중{'\n'}
+          {completedCount}개를 완료했습니다
         </Text>
         <Text style={styles.heroSubtext}>
-          오늘 할 일 <Text style={styles.heroBold}>{totalCount}개</Text> 중{' '}
-          <Text style={styles.heroBold}>{completedCount}개</Text>를 완료했어요.
+          핵심 목표 · {targetExam}
         </Text>
 
         <View style={styles.heroActionRow}>
-          <TouchableOpacity style={styles.planBtn} onPress={onNavigateToCalendar} activeOpacity={0.85}>
-            <Text style={styles.planBtnText}>오늘의 계획 보기</Text>
-            <Text style={styles.planBtnArrow}>➔</Text>
-          </TouchableOpacity>
           <TouchableOpacity
-            style={styles.heroTimerBtn}
+            style={styles.primaryActionBtn}
             onPress={() => openTimerForTask()}
             activeOpacity={0.85}
           >
-            <Text style={styles.heroTimerBtnText}>⏱ 뽀모도로 시작</Text>
+            <Timer size={15} color="#FFFFFF" strokeWidth={2} />
+            <Text style={styles.primaryActionBtnText}>뽀모도로 시작</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.secondaryActionBtn}
+            onPress={onNavigateToCalendar}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.secondaryActionBtnText}>일정 보기</Text>
+            <ArrowRight size={14} color={THEME.ink} strokeWidth={2} />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* 우측 원형 달성률 비주얼 (동심원 레이어) */}
-      <View style={styles.gaugeContainer}>
-        <View style={styles.gaugeRippleRing}>
-          <View style={styles.gaugeOuterCircle}>
-            <View style={styles.gaugeInnerCircle}>
-              <Text style={styles.gaugeLabel}>오늘의 달성률</Text>
-              <Text style={styles.gaugePercent}>{progressPercent}%</Text>
-              <View style={styles.gaugeBarBackground}>
-                <View style={[styles.gaugeBarFill, { width: `${progressPercent}%` }]} />
-              </View>
-            </View>
-          </View>
+      <View style={styles.progressSummaryBox}>
+        <Text style={styles.progressNumber}>{progressPercent}%</Text>
+        <Text style={styles.progressLabel}>오늘 달성률</Text>
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
         </View>
       </View>
     </View>
   );
 
-  const renderRescheduleBanner = () => (
+  const renderRescheduleBanner = () =>
     delayedCount > 0 ? (
-      <View style={[styles.rescheduleBanner, isDesktop && styles.rescheduleBannerDesktop]}>
-        <View style={styles.clockBadge}>
-          <Text style={styles.clockIcon}>⏱</Text>
+      <View style={styles.rescheduleBanner}>
+        <View style={styles.warnIconBox}>
+          <Clock size={18} color={THEME.warnAccent} strokeWidth={2} />
         </View>
         <View style={styles.rescheduleContent}>
-          <Text style={styles.rescheduleTitle}>밀린 학습이 {delayedCount}개 있어요</Text>
+          <Text style={styles.rescheduleTitle}>밀린 학습이 {delayedCount}개 있습니다</Text>
           <Text style={styles.rescheduleDesc}>
-            괜찮아요. 남은 일정에 맞게 다시 계획해 볼까요?
+            남은 기간에 맞게 일정을 균등하게 재배치할 수 있습니다.
           </Text>
         </View>
         <TouchableOpacity
@@ -229,111 +231,83 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           disabled={isRescheduling}
         >
           {isRescheduling ? (
-            <ActivityIndicator size="small" color="#B45309" />
+            <ActivityIndicator size="small" color={THEME.warnAccent} />
           ) : (
-            <Text style={styles.rescheduleActionText}>일정 재조정하기 ➔</Text>
+            <Text style={styles.rescheduleActionText}>재조정</Text>
           )}
         </TouchableOpacity>
       </View>
-    ) : null
-  );
+    ) : null;
 
   const renderDailyTasksCard = () => (
-    <View style={styles.dailySection}>
-      <View style={styles.dailyHeader}>
-        <View>
-          <Text style={styles.subTag}>DAILY PLAN</Text>
-          <View style={styles.dailyTitleRow}>
-            <Text style={styles.dailyTitle}>오늘의 할 일</Text>
-            <View style={styles.taskCountBadge}>
-              <Text style={styles.taskCountText}>{totalCount}</Text>
-            </View>
+    <View style={styles.sectionBlock}>
+      <View style={styles.sectionHeader}>
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionTitle}>오늘의 할 일</Text>
+          <View style={styles.countChip}>
+            <Text style={styles.countChipText}>{totalCount}</Text>
           </View>
-          <Text style={styles.dailyDesc}>
-            하나씩 완료하며 오늘의 흐름을 만들어 보세요.
-          </Text>
         </View>
-        <TouchableOpacity onPress={onNavigateToCalendar}>
-          <Text style={styles.viewAllText}>전체 일정 보기 ➔</Text>
+        <TouchableOpacity
+          style={styles.linkBtn}
+          onPress={onNavigateToCalendar}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.linkBtnText}>전체 일정</Text>
+          <ArrowRight size={14} color={THEME.inkSecondary} strokeWidth={2} />
         </TouchableOpacity>
       </View>
 
-      {/* Task 목록 카드 */}
-      <View style={styles.taskCardList}>
+      <View style={styles.cardSurface}>
         {todayTasks.length === 0 ? (
-          <View style={{ paddingVertical: 28, alignItems: 'center' }}>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: '#475569', marginBottom: 6 }}>
-              오늘 예정된 학습 일정이 없습니다.
-            </Text>
-            <Text style={{ fontSize: 12.5, color: '#94A3B8', marginBottom: 14 }}>
-              새 목표를 추가하면 오늘부터의 일정이 자동으로 생성됩니다.
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>오늘 예정된 학습이 없습니다</Text>
+            <Text style={styles.emptyDesc}>
+              새 목표를 등록하면 오늘부터 마감일까지 일별 일정이 자동으로 배정됩니다.
             </Text>
             <TouchableOpacity
-              style={{
-                backgroundColor: '#4F46E5',
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                borderRadius: 12,
-              }}
+              style={styles.emptyActionBtn}
               onPress={onNavigateToGoalCreate}
               activeOpacity={0.85}
             >
-              <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
-                + 새 목표 추가하기
-              </Text>
+              <Plus size={15} color="#FFFFFF" strokeWidth={2.2} />
+              <Text style={styles.emptyActionBtnText}>새 목표 만들기</Text>
             </TouchableOpacity>
           </View>
         ) : (
           todayTasks.map((task, idx) => (
             <View key={task.id}>
               <TouchableOpacity
-                style={styles.taskItem}
+                style={styles.taskRow}
                 onPress={() => onToggleTask(task.id)}
                 activeOpacity={0.7}
               >
-                <View
-                  style={[
-                    styles.checkbox,
-                    task.isDone && styles.checkboxChecked,
-                  ]}
-                >
-                  {task.isDone && <Text style={styles.checkIcon}>✓</Text>}
+                <View style={[styles.checkbox, task.isDone && styles.checkboxChecked]}>
+                  {task.isDone && <Check size={13} color="#FFFFFF" strokeWidth={2.75} />}
                 </View>
 
                 <View style={styles.taskInfo}>
-                  <Text
-                    style={[
-                      styles.taskTitle,
-                      task.isDone && styles.taskTitleDone,
-                    ]}
-                  >
+                  <Text style={[styles.taskTitle, task.isDone && styles.taskTitleDone]}>
                     {task.title}
                   </Text>
-                  <View style={styles.taskMetaRow}>
-                    <View
-                      style={[
-                        styles.goalColorDot,
-                        { backgroundColor: task.goalColor },
-                      ]}
-                    />
-                    <Text style={styles.goalNameText}>{task.goalName}</Text>
-                    <Text style={styles.metaSeparator}>•</Text>
-                    <Text style={styles.durationText}>⏱ {task.durationMinutes}분</Text>
+                  <View style={styles.taskMeta}>
+                    <View style={[styles.goalDot, { backgroundColor: task.goalColor }]} />
+                    <Text style={styles.goalText}>{task.goalName}</Text>
+                    <Text style={styles.metaSep}>·</Text>
+                    <Text style={styles.durationText}>{task.durationMinutes}분</Text>
                   </View>
                 </View>
 
-                <View style={styles.taskRightActions}>
-                  <TouchableOpacity
-                    style={styles.taskTimerChip}
-                    onPress={() => openTimerForTask(task)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.taskTimerChipText}>⏱ 타이머</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.chevron}>›</Text>
-                </View>
+                <TouchableOpacity
+                  style={styles.timerChip}
+                  onPress={() => openTimerForTask(task)}
+                  activeOpacity={0.75}
+                >
+                  <Timer size={13} color={THEME.accentText} strokeWidth={2} />
+                  <Text style={styles.timerChipText}>집중</Text>
+                </TouchableOpacity>
               </TouchableOpacity>
-              {idx < todayTasks.length - 1 && <View style={styles.taskDivider} />}
+              {idx < todayTasks.length - 1 && <View style={styles.divider} />}
             </View>
           ))
         )}
@@ -341,45 +315,45 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     </View>
   );
 
-  // 데스크톱 사이드 패널 보너스 위젯 (주간 통계 및 AI 코칭 팁)
   const renderWeeklySummaryWidget = () => (
-    <View style={styles.desktopSideWidget}>
-      <View style={styles.sideWidgetHeader}>
-        <Text style={styles.sideWidgetTitle}>이번 주 집중 현황</Text>
-        <TouchableOpacity onPress={onNavigateToCalendar}>
-          <Text style={styles.sideWidgetLink}>상세 분석 ➔</Text>
-        </TouchableOpacity>
+    <View style={styles.sideCard}>
+      <View style={styles.sideHeader}>
+        <Text style={styles.sideTitle}>이번 주 집중 현황</Text>
+        <View style={styles.streakBadge}>
+          <Flame size={13} color={THEME.warnAccent} strokeWidth={2} />
+          <Text style={styles.streakBadgeText}>{streakDays}일 연속</Text>
+        </View>
       </View>
 
-      <View style={styles.statMetricRow}>
-        <View style={styles.statMetricBox}>
-          <Text style={styles.statMetricValue}>
-            {Math.floor(todayFocusedMinutes / 60)}h {todayFocusedMinutes % 60}m
+      <View style={styles.metricRow}>
+        <View style={styles.metricBox}>
+          <Text style={styles.metricValue}>
+            {Math.floor(todayFocusedMinutes / 60)}시간 {todayFocusedMinutes % 60}분
           </Text>
-          <Text style={styles.statMetricLabel}>오늘 집중 시간</Text>
+          <Text style={styles.metricLabel}>오늘 누적 집중</Text>
         </View>
-        <View style={styles.statMetricDivider} />
-        <View style={styles.statMetricBox}>
-          <Text style={styles.statMetricValue}>{streakDays}일 연속</Text>
-          <Text style={styles.statMetricLabel}>학습 스트릭</Text>
+        <View style={styles.metricDivider} />
+        <View style={styles.metricBox}>
+          <Text style={styles.metricValue}>
+            {completedCount}/{totalCount}
+          </Text>
+          <Text style={styles.metricLabel}>오늘 완료 과제</Text>
         </View>
       </View>
 
-      {/* 요일별 달성 미니 스트릭 뱃지 */}
-      <View style={styles.weekStreakRow}>
+      <View style={styles.weekRow}>
         {weekActivity.map(item => (
-          <View key={item.day} style={styles.streakCol}>
+          <View key={item.day} style={styles.weekCol}>
             <View
               style={[
-                styles.streakDot,
-                item.isDone && styles.streakDotDone,
-                item.isToday && !item.isDone && styles.streakDotToday,
+                styles.weekDot,
+                item.isDone && styles.weekDotDone,
+                item.isToday && !item.isDone && styles.weekDotToday,
               ]}
             >
-              {item.isDone && <Text style={styles.streakCheck}>✓</Text>}
-              {item.isToday && !item.isDone && <View style={styles.streakPulse} />}
+              {item.isDone && <Check size={12} color="#FFFFFF" strokeWidth={2.5} />}
             </View>
-            <Text style={[styles.streakDayText, item.isToday && styles.streakDayTextToday]}>
+            <Text style={[styles.weekDay, item.isToday && styles.weekDayToday]}>
               {item.day}
             </Text>
           </View>
@@ -388,38 +362,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     </View>
   );
 
-  const renderAiInsightWidget = () => (
-    <View style={styles.aiInsightCard}>
-      <View style={styles.aiInsightHeader}>
-        <View style={styles.aiSparkleBadge}>
-          <Text style={styles.aiSparkleIcon}>✦</Text>
-        </View>
-        <Text style={styles.aiInsightTitle}>AI 스터디 인사이트</Text>
+  const renderStudyNoteWidget = () => (
+    <View style={styles.noteCard}>
+      <View style={styles.noteHeader}>
+        <Compass size={16} color={THEME.accent} strokeWidth={2} />
+        <Text style={styles.noteTitle}>학습 가이드</Text>
       </View>
-      <Text style={styles.aiInsightText}>
-        {totalCount === 0 ? (
-          <>
-            핵심 목표 <Text style={styles.aiHighlight}>{targetExam}</Text> 달성을 위해
-            첫 학습 목표를 등록하고 오늘의 일정을 시작해 보세요!
-          </>
-        ) : progressPercent === 100 ? (
-          <>
-            오늘 계획한 <Text style={styles.aiHighlight}>{totalCount}개의 학습</Text>을 모두
-            완료했어요! 내일 일정도 미리 확인해 볼까요?
-          </>
-        ) : (
-          <>
-            오늘 목표 달성률은 <Text style={styles.aiHighlight}>{progressPercent}%</Text>입니다.
-            남은 {totalCount - completedCount}개의 과제를 뽀모도로 타이머로 하나씩 끝내 보세요!
-          </>
-        )}
+      <Text style={styles.noteBody}>
+        {totalCount === 0
+          ? `${targetExam} 목표를 작은 단위로 나누어 등록해 보세요. 하루 25분 집중 세션부터 시작하면 부담 없이 흐름을 만들 수 있습니다.`
+          : progressPercent === 100
+          ? `오늘 예정된 ${totalCount}개의 학습을 모두 마쳤습니다. 캘린더에서 내일 일정을 미리 확인해 보세요.`
+          : `오늘 달성률은 ${progressPercent}%입니다. 남은 ${
+              totalCount - completedCount
+            }개의 과제를 타이머로 하나씩 마무리해 보세요.`}
       </Text>
       <TouchableOpacity
-        style={styles.aiActionButton}
+        style={styles.noteBtn}
         onPress={onNavigateToGoalCreate}
         activeOpacity={0.8}
       >
-        <Text style={styles.aiActionText}>새 목표 추가하기 ➔</Text>
+        <Text style={styles.noteBtnText}>새 목표 추가하기</Text>
+        <ArrowRight size={13} color={THEME.ink} strokeWidth={2} />
       </TouchableOpacity>
     </View>
   );
@@ -427,55 +391,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={[
-        styles.content,
-        isDesktop && styles.contentDesktop,
-      ]}
+      contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
     >
-      {/* 1. 상단 환영 섹션 */}
-      <View style={[styles.welcomeSection, isDesktop && styles.welcomeSectionDesktop]}>
+      {/* 상단 인사 헤더 */}
+      <View style={[styles.headerSection, isDesktop && styles.headerSectionDesktop]}>
         <View>
-          <Text style={styles.subTag}>YOUR LEARNING SPACE</Text>
           <Text style={[styles.greetingTitle, isDesktop && styles.greetingTitleDesktop]}>
-            {nickname}님, 오늘도 잘 해낼 거예요 ✨
+            안녕하세요, {nickname}님
           </Text>
-          <Text style={styles.greetingDesc}>
-            차근차근, 나만의 속도로 목표에 가까워져요.
-          </Text>
+          <Text style={styles.greetingSub}>오늘의 학습 계획을 차분하게 정리해 보세요.</Text>
         </View>
-        {isDesktop && (
-          <View style={styles.desktopDateBadge}>
-            <Text style={styles.desktopDateText}>📅 {todayFormatted} | {targetExam}</Text>
-          </View>
-        )}
+        <View style={styles.datePill}>
+          <CalendarIcon size={14} color={THEME.inkSecondary} strokeWidth={1.85} />
+          <Text style={styles.datePillText}>{todayFormatted}</Text>
+        </View>
       </View>
 
-      {/* 2. 메인 대시보드 레이아웃 (데스크톱: 2열 그리드, 모바일: 1열 스택) */}
       {isDesktop ? (
-        <View style={styles.desktopGridRow}>
-          {/* 좌측 메인 컬럼 (Focus 카드 + Daily Plan) */}
+        <View style={styles.desktopGrid}>
           <View style={styles.desktopMainCol}>
             {renderFocusHeroCard()}
             {renderDailyTasksCard()}
           </View>
-
-          {/* 우측 사이드 컬럼 (알림 배너 + 주간 위젯 + AI 인사이트) */}
           <View style={styles.desktopSideCol}>
             {renderRescheduleBanner()}
             {renderWeeklySummaryWidget()}
-            {renderAiInsightWidget()}
+            {renderStudyNoteWidget()}
           </View>
         </View>
       ) : (
-        /* 모바일 1열 스택 흐름 */
         <View style={styles.mobileStack}>
           {renderFocusHeroCard()}
           {renderRescheduleBanner()}
           {renderDailyTasksCard()}
+          {renderWeeklySummaryWidget()}
         </View>
       )}
 
-      {/* 3. 뽀모도로 타이머 모달 (Issue #15) */}
       <PomodoroTimerModal
         visible={isTimerModalOpen}
         onClose={() => setIsTimerModalOpen(false)}
@@ -489,613 +441,307 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 110, // 플로팅 하단 네비게이션 바에 가려지지 않도록 넉넉한 하단 스크롤 안전 영역 확보
-  },
-  contentDesktop: {
-    paddingHorizontal: 36,
-    paddingTop: 24,
-    paddingBottom: 48,
-  },
-  welcomeSection: {
-    marginBottom: 20,
-  },
-  welcomeSectionDesktop: {
+  container: { flex: 1, backgroundColor: THEME.bg },
+  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 100 },
+  contentDesktop: { paddingHorizontal: 32, paddingTop: 28, paddingBottom: 48 },
+  headerSection: { marginBottom: 20, gap: 10 },
+  headerSectionDesktop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     marginBottom: 24,
-  },
-  desktopDateBadge: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-  },
-  desktopDateText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  desktopGridRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 24,
-  },
-  desktopMainCol: {
-    flex: 1.55,
-    gap: 20,
-  },
-  desktopSideCol: {
-    flex: 1,
-    minWidth: 320,
-    gap: 20,
-  },
-  mobileStack: {
-    gap: 16,
-  },
-  subTag: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#4F46E5',
-    letterSpacing: 1.5,
-    marginBottom: 6,
   },
   greetingTitle: {
     fontSize: 22,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 6,
-    letterSpacing: -0.4,
-  },
-  greetingTitleDesktop: {
-    fontSize: 26,
+    fontWeight: '700',
+    color: THEME.ink,
     letterSpacing: -0.5,
-  },
-  greetingDesc: {
-    fontSize: 13,
-    color: '#64748B',
-    lineHeight: 18,
-  },
-  heroCard: {
-    backgroundColor: '#1E1B4B',
-    borderRadius: 24, // 카드 곡률 통일 (24px)
-    padding: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-    shadowColor: '#1E1B4B',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 20,
-    elevation: 6,
-  },
-  heroCardDesktop: {
-    padding: 26,
-    marginBottom: 0,
-  },
-  heroLeft: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  focusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    alignSelf: 'flex-start',
-    marginBottom: 12,
-  },
-  focusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#34D399',
-    marginRight: 6,
-  },
-  focusPillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#E0E7FF',
-    letterSpacing: 1.0,
-  },
-  heroTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    lineHeight: 27,
-    letterSpacing: -0.3,
-    marginBottom: 8,
-  },
-  heroTitleDesktop: {
-    fontSize: 21,
-    lineHeight: 30,
-  },
-  heroSubtext: {
-    fontSize: 12.5,
-    color: '#C7D2FE',
-    marginBottom: 16,
-    lineHeight: 17,
-  },
-  heroBold: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  planBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 12,
-    alignSelf: 'flex-start',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-  },
-  planBtnText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#1E1B4B',
-    marginRight: 6,
-  },
-  planBtnArrow: {
-    fontSize: 12,
-    color: '#1E1B4B',
-    fontWeight: '800',
-  },
-  gaugeContainer: {
-    width: 108,
-    height: 108,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gaugeRippleRing: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gaugeOuterCircle: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    borderWidth: 5,
-    borderColor: 'rgba(99, 102, 241, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(49, 46, 129, 0.7)',
-  },
-  gaugeInnerCircle: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gaugeLabel: {
-    fontSize: 9,
-    fontWeight: '600',
-    color: '#C7D2FE',
-    marginBottom: 2,
-    letterSpacing: -0.2,
-  },
-  gaugePercent: {
-    fontSize: 19,
-    fontWeight: '900',
-    color: '#34D399',
     marginBottom: 4,
   },
-  gaugeBarBackground: {
-    width: 44,
-    height: 3.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  gaugeBarFill: {
-    height: '100%',
-    backgroundColor: '#34D399',
-  },
-  rescheduleBanner: {
-    backgroundColor: '#FFFBEB',
-    borderRadius: 24, // 카드 곡률 통일 (24px)
-    borderWidth: 1,
-    borderColor: '#FEF3C7',
-    padding: 18,
+  greetingTitleDesktop: { fontSize: 25 },
+  greetingSub: { fontSize: 13.5, color: THEME.inkSecondary },
+  datePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 22,
-    shadowColor: '#F59E0B',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  rescheduleBannerDesktop: {
-    marginBottom: 0,
-  },
-  desktopSideWidget: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 20,
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: THEME.surface,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 14,
-    elevation: 2,
+    borderColor: THEME.border,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
   },
-  sideWidgetHeader: {
+  datePillText: { fontSize: 12.5, fontWeight: '600', color: THEME.inkSecondary },
+  desktopGrid: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  desktopMainCol: { flex: 1.45, gap: 24 },
+  desktopSideCol: { flex: 1, gap: 18 },
+  mobileStack: { gap: 18 },
+
+  // Hero Card (Clean White Paper Card with Subtle Forest Accent)
+  heroCard: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 16,
+  },
+  heroCardDesktop: { padding: 26 },
+  heroLeft: { flex: 1 },
+  focusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: THEME.accentSoft,
+    borderWidth: 1,
+    borderColor: THEME.accentBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 14,
+  },
+  focusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: THEME.accent },
+  focusBadgeText: { fontSize: 11.5, fontWeight: '700', color: THEME.accentText },
+  heroTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: THEME.ink,
+    lineHeight: 28,
+    letterSpacing: -0.4,
+    marginBottom: 6,
+  },
+  heroTitleDesktop: { fontSize: 22, lineHeight: 31 },
+  heroSubtext: { fontSize: 13, color: THEME.inkMuted, marginBottom: 18 },
+  heroActionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+  primaryActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: THEME.primary,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  primaryActionBtnText: { fontSize: 13, fontWeight: '600', color: '#FFFFFF' },
+  secondaryActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  secondaryActionBtnText: { fontSize: 13, fontWeight: '600', color: THEME.ink },
+  progressSummaryBox: {
+    width: 112,
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  progressNumber: { fontSize: 24, fontWeight: '800', color: THEME.accent, letterSpacing: -0.5 },
+  progressLabel: { fontSize: 11, color: THEME.inkMuted, marginTop: 2, marginBottom: 10 },
+  progressTrack: {
+    width: '100%',
+    height: 6,
+    backgroundColor: THEME.border,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: { height: '100%', backgroundColor: THEME.accent, borderRadius: 3 },
+
+  // Reschedule Banner
+  rescheduleBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: THEME.warnBg,
+    borderWidth: 1,
+    borderColor: THEME.warnBorder,
+    borderRadius: 14,
+    padding: 14,
+    gap: 12,
+  },
+  warnIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFEDD5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rescheduleContent: { flex: 1 },
+  rescheduleTitle: { fontSize: 13.5, fontWeight: '700', color: THEME.warnText, marginBottom: 2 },
+  rescheduleDesc: { fontSize: 12, color: THEME.warnAccent, lineHeight: 17 },
+  rescheduleAction: {
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.warnBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  rescheduleActionText: { fontSize: 12, fontWeight: '700', color: THEME.warnText },
+
+  // Daily Tasks Section
+  sectionBlock: { gap: 12 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: THEME.ink, letterSpacing: -0.3 },
+  countChip: {
+    backgroundColor: THEME.surfaceMuted,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  countChipText: { fontSize: 12, fontWeight: '700', color: THEME.inkSecondary },
+  linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  linkBtnText: { fontSize: 12.5, fontWeight: '600', color: THEME.inkSecondary },
+  cardSurface: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    paddingHorizontal: 18,
+    paddingVertical: 6,
+  },
+  emptyState: { paddingVertical: 32, alignItems: 'center' },
+  emptyTitle: { fontSize: 14.5, fontWeight: '700', color: THEME.ink, marginBottom: 6 },
+  emptyDesc: {
+    fontSize: 12.5,
+    color: THEME.inkMuted,
+    textAlign: 'center',
+    lineHeight: 19,
+    marginBottom: 16,
+  },
+  emptyActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: THEME.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  emptyActionBtnText: { fontSize: 13, fontWeight: '600', color: '#FFFFFF' },
+  taskRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 12 },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: THEME.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxChecked: { backgroundColor: THEME.accent, borderColor: THEME.accent },
+  taskInfo: { flex: 1 },
+  taskTitle: { fontSize: 14.5, fontWeight: '600', color: THEME.ink, marginBottom: 4 },
+  taskTitleDone: { textDecorationLine: 'line-through', color: THEME.inkSubtle },
+  taskMeta: { flexDirection: 'row', alignItems: 'center' },
+  goalDot: { width: 7, height: 7, borderRadius: 3.5, marginRight: 6 },
+  goalText: { fontSize: 12, color: THEME.inkSecondary, fontWeight: '500' },
+  metaSep: { fontSize: 12, color: THEME.inkSubtle, marginHorizontal: 6 },
+  durationText: { fontSize: 12, color: THEME.inkMuted },
+  timerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: THEME.accentSoft,
+    borderWidth: 1,
+    borderColor: THEME.accentBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  timerChipText: { fontSize: 11.5, fontWeight: '700', color: THEME.accentText },
+  divider: { height: 1, backgroundColor: THEME.border },
+
+  // Side Widgets
+  sideCard: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 20,
+  },
+  sideHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 16,
   },
-  sideWidgetTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  sideWidgetLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#4F46E5',
-  },
-  statMetricRow: {
+  sideTitle: { fontSize: 15, fontWeight: '700', color: THEME.ink },
+  streakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
+    gap: 4,
+    backgroundColor: THEME.warnBg,
+    borderWidth: 1,
+    borderColor: THEME.warnBorder,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  streakBadgeText: { fontSize: 11.5, fontWeight: '700', color: THEME.warnText },
+  metricRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: THEME.bg,
+    borderRadius: 12,
     paddingVertical: 14,
     marginBottom: 16,
   },
-  statMetricBox: {
-    alignItems: 'center',
-  },
-  statMetricValue: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#4F46E5',
-    marginBottom: 2,
-  },
-  statMetricLabel: {
-    fontSize: 11,
-    color: '#64748B',
-    fontWeight: '600',
-  },
-  statMetricDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: '#E2E8F0',
-  },
-  weekStreakRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  streakCol: {
-    alignItems: 'center',
-    gap: 6,
-  },
-  streakDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  streakDotDone: {
-    backgroundColor: '#4F46E5',
-  },
-  streakDotToday: {
-    borderWidth: 2,
-    borderColor: '#4F46E5',
-    backgroundColor: '#EEF2FF',
-  },
-  streakCheck: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  streakPulse: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#4F46E5',
-  },
-  streakDayText: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '700',
-  },
-  streakDayTextToday: {
-    color: '#4F46E5',
-    fontWeight: '800',
-  },
-  aiInsightCard: {
-    backgroundColor: '#F5F3FF',
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 14,
-    elevation: 2,
-  },
-  aiInsightHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  aiSparkleBadge: {
+  metricBox: { flex: 1, alignItems: 'center' },
+  metricValue: { fontSize: 16, fontWeight: '700', color: THEME.ink, marginBottom: 2 },
+  metricLabel: { fontSize: 11.5, color: THEME.inkMuted },
+  metricDivider: { width: 1, height: 26, backgroundColor: THEME.border },
+  weekRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
+  weekCol: { alignItems: 'center', gap: 6 },
+  weekDot: {
     width: 26,
     height: 26,
-    borderRadius: 8,
-    backgroundColor: '#8B5CF6',
+    borderRadius: 13,
+    backgroundColor: THEME.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 8,
   },
-  aiSparkleIcon: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  aiInsightTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#5B21B6',
-  },
-  aiInsightText: {
-    fontSize: 12.5,
-    color: '#6D28D9',
-    lineHeight: 18,
-    marginBottom: 14,
-  },
-  aiHighlight: {
-    fontWeight: '800',
-    color: '#4C1D95',
-  },
-  aiActionButton: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-  },
-  aiActionText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: '#6D28D9',
-  },
-  clockBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: '#FDE68A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  clockIcon: {
-    fontSize: 18,
-  },
-  rescheduleContent: {
-    flex: 1,
-  },
-  rescheduleTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#92400E',
-    marginBottom: 2,
-    letterSpacing: -0.2,
-  },
-  rescheduleDesc: {
-    fontSize: 11.5,
-    color: '#B45309',
-    lineHeight: 16,
-  },
-  rescheduleAction: {
-    marginLeft: 8,
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-  },
-  rescheduleActionText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#B45309',
-  },
-  dailySection: {
-    marginBottom: 20,
-  },
-  dailyHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 14,
-  },
-  dailyTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  dailyTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginRight: 8,
-    letterSpacing: -0.3,
-  },
-  taskCountBadge: {
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  taskCountText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#4F46E5',
-  },
-  dailyDesc: {
-    fontSize: 12.5,
-    color: '#64748B',
-    lineHeight: 17,
-  },
-  viewAllText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#4F46E5',
-    paddingTop: 16,
-  },
-  taskCardList: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24, // 카드 곡률 통일 (24px)
-    paddingHorizontal: 18,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 16,
-    elevation: 2,
-  },
-  taskItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 15,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: '#CBD5E1',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  checkboxChecked: {
-    backgroundColor: '#4F46E5',
-    borderColor: '#4F46E5',
-  },
-  checkIcon: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  taskInfo: {
-    flex: 1,
-  },
-  taskTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 4,
-    letterSpacing: -0.2,
-  },
-  taskTitleDone: {
-    textDecorationLine: 'line-through',
-    color: '#94A3B8',
-  },
-  taskMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  goalColorDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    marginRight: 6,
-  },
-  goalNameText: {
-    fontSize: 11.5,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  metaSeparator: {
-    fontSize: 10,
-    color: '#CBD5E1',
-    marginHorizontal: 6,
-  },
-  durationText: {
-    fontSize: 11.5,
-    color: '#64748B',
-  },
-  chevron: {
-    fontSize: 18,
-    color: '#CBD5E1',
-    marginLeft: 10,
-  },
-  heroActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 4,
-  },
-  heroTimerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-  },
-  heroTimerBtnText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  taskRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  taskTimerChip: {
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E0E7FF',
-  },
-  taskTimerChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#4F46E5',
-  },
-  taskDivider: {
-    height: 1,
-    backgroundColor: '#F8FAFC',
-  },
-});
+  weekDotDone: { backgroundColor: THEME.accent },
+  weekDotToday: { borderWidth: 1.5, borderColor: THEME.ink, backgroundColor: THEME.surface },
+  weekDay: { fontSize: 11.5, color: THEME.inkMuted, fontWeight: '600' },
+  weekDayToday: { color: THEME.ink, fontWeight: '700' },
 
+  noteCard: {
+    backgroundColor: THEME.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 20,
+  },
+  noteHeader: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 10 },
+  noteTitle: { fontSize: 14.5, fontWeight: '700', color: THEME.ink },
+  noteBody: { fontSize: 13, color: THEME.inkSecondary, lineHeight: 20, marginBottom: 14 },
+  noteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
+  },
+  noteBtnText: { fontSize: 12, fontWeight: '600', color: THEME.ink },
+});

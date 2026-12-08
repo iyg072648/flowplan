@@ -10,6 +10,17 @@ import {
   useWindowDimensions,
   ScrollView,
 } from 'react-native';
+import {
+  BookOpen,
+  LayoutGrid,
+  Calendar as CalendarIcon,
+  BarChart3,
+  User as UserIcon,
+  Plus,
+  LogOut,
+  Menu,
+} from 'lucide-react';
+import { THEME } from './src/theme/tokens';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { CalendarScreen } from './src/screens/CalendarScreen';
@@ -222,7 +233,7 @@ export default function App() {
 
   if (!token) {
     return (
-      <View style={styles.webWrapper}>
+      <View style={styles.loginPageWrapper}>
         <View style={isDesktop ? styles.desktopLoginFrame : styles.phoneFrame}>
           <LoginScreen onLoginSuccess={handleLoginSuccess} />
         </View>
@@ -311,11 +322,11 @@ export default function App() {
           {/* 상단 로고 */}
           <View style={styles.desktopBrandArea}>
             <View style={styles.brandLogoCircle}>
-              <Text style={styles.brandLogoIcon}>✦</Text>
+              <BookOpen size={16} color="#FFFFFF" strokeWidth={2} />
             </View>
             <View>
-              <Text style={styles.brandLogoText}>flowplan</Text>
-              <Text style={styles.desktopSubBrand}>Study Management</Text>
+              <Text style={styles.brandLogoText}>FlowPlan</Text>
+              <Text style={styles.desktopSubBrand}>학습 플래너</Text>
             </View>
           </View>
 
@@ -325,8 +336,8 @@ export default function App() {
             onPress={() => setIsGoalCreateModal(true)}
             activeOpacity={0.85}
           >
-            <Text style={styles.desktopAddGoalIcon}>＋</Text>
-            <Text style={styles.desktopAddGoalText}>새 목표 시작하기</Text>
+            <Plus size={16} color="#FFFFFF" strokeWidth={2.25} />
+            <Text style={styles.desktopAddGoalText}>새 목표 만들기</Text>
           </TouchableOpacity>
 
           {/* 사이드바 메뉴 네비게이션 */}
@@ -342,21 +353,18 @@ export default function App() {
               }}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.desktopNavIcon,
-                  activeTab === 'HOME' && !isGoalCreateModal && styles.desktopNavIconActive,
-                ]}
-              >
-                ⊞
-              </Text>
+              <LayoutGrid
+                size={18}
+                color={activeTab === 'HOME' && !isGoalCreateModal ? THEME.ink : THEME.inkMuted}
+                strokeWidth={activeTab === 'HOME' && !isGoalCreateModal ? 2.1 : 1.75}
+              />
               <Text
                 style={[
                   styles.desktopNavText,
                   activeTab === 'HOME' && !isGoalCreateModal && styles.desktopNavTextActive,
                 ]}
               >
-                대시보드 홈
+                홈
               </Text>
             </TouchableOpacity>
 
@@ -371,21 +379,18 @@ export default function App() {
               }}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.desktopNavIcon,
-                  activeTab === 'CALENDAR' && !isGoalCreateModal && styles.desktopNavIconActive,
-                ]}
-              >
-                📅
-              </Text>
+              <CalendarIcon
+                size={18}
+                color={activeTab === 'CALENDAR' && !isGoalCreateModal ? THEME.ink : THEME.inkMuted}
+                strokeWidth={activeTab === 'CALENDAR' && !isGoalCreateModal ? 2.1 : 1.75}
+              />
               <Text
                 style={[
                   styles.desktopNavText,
                   activeTab === 'CALENDAR' && !isGoalCreateModal && styles.desktopNavTextActive,
                 ]}
               >
-                학습 캘린더
+                캘린더
               </Text>
             </TouchableOpacity>
 
@@ -400,21 +405,18 @@ export default function App() {
               }}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.desktopNavIcon,
-                  activeTab === 'STATS' && !isGoalCreateModal && styles.desktopNavIconActive,
-                ]}
-              >
-                📊
-              </Text>
+              <BarChart3
+                size={18}
+                color={activeTab === 'STATS' && !isGoalCreateModal ? THEME.ink : THEME.inkMuted}
+                strokeWidth={activeTab === 'STATS' && !isGoalCreateModal ? 2.1 : 1.75}
+              />
               <Text
                 style={[
                   styles.desktopNavText,
                   activeTab === 'STATS' && !isGoalCreateModal && styles.desktopNavTextActive,
                 ]}
               >
-                학습 통계 및 분석
+                학습 통계
               </Text>
             </TouchableOpacity>
 
@@ -429,14 +431,11 @@ export default function App() {
               }}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.desktopNavIcon,
-                  activeTab === 'MY' && !isGoalCreateModal && styles.desktopNavIconActive,
-                ]}
-              >
-                👤
-              </Text>
+              <UserIcon
+                size={18}
+                color={activeTab === 'MY' && !isGoalCreateModal ? THEME.ink : THEME.inkMuted}
+                strokeWidth={activeTab === 'MY' && !isGoalCreateModal ? 2.1 : 1.75}
+              />
               <Text
                 style={[
                   styles.desktopNavText,
@@ -451,14 +450,16 @@ export default function App() {
           {/* 사이드바 하단 유저 프로필 카드 */}
           <View style={styles.desktopUserCard}>
             <View style={styles.profileBadge}>
-              <Text style={styles.profileText}>{nickname.charAt(0) || '테'}</Text>
+              <Text style={styles.profileText}>{nickname.charAt(0) || '나'}</Text>
             </View>
             <View style={styles.desktopUserInfo}>
               <Text style={styles.desktopUserName}>{nickname} 님</Text>
-              <Text style={styles.desktopUserRole}>Pro Learner</Text>
+              <Text style={styles.desktopUserRole} numberOfLines={1}>
+                {targetExam}
+              </Text>
             </View>
             <TouchableOpacity onPress={handleLogout} activeOpacity={0.7} style={styles.desktopLogoutBtn}>
-              <Text style={styles.desktopLogoutText}>로그아웃</Text>
+              <LogOut size={15} color={THEME.inkMuted} strokeWidth={1.75} />
             </TouchableOpacity>
           </View>
         </View>
@@ -469,14 +470,14 @@ export default function App() {
           <View style={styles.desktopHeader}>
             <View style={styles.desktopHeaderLeft}>
               <Text style={styles.desktopBreadcrumb}>
-                워크스페이스 &gt;{' '}
+                FlowPlan /{' '}
                 <Text style={styles.desktopBreadcrumbActive}>
                   {isGoalCreateModal
-                    ? '새 목표 생성'
+                    ? '새 목표 만들기'
                     : activeTab === 'HOME'
-                    ? '대시보드'
+                    ? '홈'
                     : activeTab === 'CALENDAR'
-                    ? '학습 캘린더'
+                    ? '캘린더'
                     : activeTab === 'STATS'
                     ? '학습 통계'
                     : '마이페이지'}
@@ -484,10 +485,6 @@ export default function App() {
               </Text>
             </View>
             <View style={styles.headerRight}>
-              <TouchableOpacity style={styles.bellBtn} activeOpacity={0.7}>
-                <Text style={styles.bellIcon}>🔔</Text>
-                <View style={styles.bellBadge} />
-              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.profileBadge}
                 onPress={() => {
@@ -496,12 +493,12 @@ export default function App() {
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={styles.profileText}>{nickname.charAt(0) || '테'}</Text>
+                <Text style={styles.profileText}>{nickname.charAt(0) || '나'}</Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* 대시보드 메인 뷰포트 (최대 너비 1200px 중앙 정렬 컨테이너) */}
+          {/* 대시보드 메인 뷰포트 */}
           <View style={styles.desktopContentContainer}>
             {renderCurrentScreen()}
           </View>
@@ -510,7 +507,7 @@ export default function App() {
     );
   }
 
-  // 2. 모바일 레이아웃 (세로형 스마트폰 & 태블릿 세로 뷰)
+  // 2. 모바일 레이아웃
   return (
     <View style={styles.webWrapper}>
       <View style={styles.phoneFrame}>
@@ -520,22 +517,15 @@ export default function App() {
           {/* 상단 모바일 헤더 */}
           <View style={styles.topHeader}>
             <View style={styles.headerLeft}>
-              <TouchableOpacity style={styles.menuBtn} activeOpacity={0.7}>
-                <Text style={styles.menuIcon}>☰</Text>
-              </TouchableOpacity>
               <View style={styles.brandRow}>
                 <View style={styles.brandLogoCircle}>
-                  <Text style={styles.brandLogoIcon}>✦</Text>
+                  <BookOpen size={14} color="#FFFFFF" strokeWidth={2} />
                 </View>
-                <Text style={styles.brandLogoText}>flowplan</Text>
+                <Text style={styles.brandLogoText}>FlowPlan</Text>
               </View>
             </View>
 
             <View style={styles.headerRight}>
-              <TouchableOpacity style={styles.bellBtn} activeOpacity={0.7}>
-                <Text style={styles.bellIcon}>🔔</Text>
-                <View style={styles.bellBadge} />
-              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.profileBadge}
                 onPress={() => {
@@ -544,7 +534,7 @@ export default function App() {
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={styles.profileText}>{nickname.charAt(0) || '테'}</Text>
+                <Text style={styles.profileText}>{nickname.charAt(0) || '나'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -556,7 +546,6 @@ export default function App() {
 
           {/* 하단 5버튼 내비게이션 바 */}
           <View style={styles.bottomNav}>
-            {/* 탭 1: 홈 */}
             <TouchableOpacity
               style={styles.navTab}
               onPress={() => {
@@ -565,14 +554,11 @@ export default function App() {
               }}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.navIcon,
-                  activeTab === 'HOME' && !isGoalCreateModal && styles.navIconActive,
-                ]}
-              >
-                ⊞
-              </Text>
+              <LayoutGrid
+                size={20}
+                color={activeTab === 'HOME' && !isGoalCreateModal ? THEME.ink : THEME.inkSubtle}
+                strokeWidth={activeTab === 'HOME' && !isGoalCreateModal ? 2.1 : 1.75}
+              />
               <Text
                 style={[
                   styles.navLabel,
@@ -583,7 +569,6 @@ export default function App() {
               </Text>
             </TouchableOpacity>
 
-            {/* 탭 2: 캘린더 */}
             <TouchableOpacity
               style={styles.navTab}
               onPress={() => {
@@ -592,14 +577,11 @@ export default function App() {
               }}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.navIcon,
-                  activeTab === 'CALENDAR' && !isGoalCreateModal && styles.navIconActive,
-                ]}
-              >
-                📅
-              </Text>
+              <CalendarIcon
+                size={20}
+                color={activeTab === 'CALENDAR' && !isGoalCreateModal ? THEME.ink : THEME.inkSubtle}
+                strokeWidth={activeTab === 'CALENDAR' && !isGoalCreateModal ? 2.1 : 1.75}
+              />
               <Text
                 style={[
                   styles.navLabel,
@@ -610,18 +592,16 @@ export default function App() {
               </Text>
             </TouchableOpacity>
 
-            {/* 중앙 플로팅 버튼: + 새 목표 */}
             <View style={styles.centerFabWrapper}>
               <TouchableOpacity
                 style={styles.centerFab}
                 onPress={() => setIsGoalCreateModal(true)}
                 activeOpacity={0.85}
               >
-                <Text style={styles.fabPlus}>+</Text>
+                <Plus size={22} color="#FFFFFF" strokeWidth={2.25} />
               </TouchableOpacity>
             </View>
 
-            {/* 탭 3: 통계 */}
             <TouchableOpacity
               style={styles.navTab}
               onPress={() => {
@@ -630,14 +610,11 @@ export default function App() {
               }}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.navIcon,
-                  activeTab === 'STATS' && !isGoalCreateModal && styles.navIconActive,
-                ]}
-              >
-                📊
-              </Text>
+              <BarChart3
+                size={20}
+                color={activeTab === 'STATS' && !isGoalCreateModal ? THEME.ink : THEME.inkSubtle}
+                strokeWidth={activeTab === 'STATS' && !isGoalCreateModal ? 2.1 : 1.75}
+              />
               <Text
                 style={[
                   styles.navLabel,
@@ -648,7 +625,6 @@ export default function App() {
               </Text>
             </TouchableOpacity>
 
-            {/* 탭 4: 마이 */}
             <TouchableOpacity
               style={styles.navTab}
               onPress={() => {
@@ -657,14 +633,11 @@ export default function App() {
               }}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.navIcon,
-                  activeTab === 'MY' && !isGoalCreateModal && styles.navIconActive,
-                ]}
-              >
-                👤
-              </Text>
+              <UserIcon
+                size={20}
+                color={activeTab === 'MY' && !isGoalCreateModal ? THEME.ink : THEME.inkSubtle}
+                strokeWidth={activeTab === 'MY' && !isGoalCreateModal ? 2.1 : 1.75}
+              />
               <Text
                 style={[
                   styles.navLabel,
@@ -682,103 +655,94 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  // --- 데스크톱 PC 레이아웃 스타일 ---
+  loginPageWrapper: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+    backgroundColor: THEME.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
   desktopRoot: {
     flex: 1,
     flexDirection: 'row',
     width: '100%',
     height: '100%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: THEME.bg,
   },
   desktopSidebar: {
-    width: 250,
-    backgroundColor: '#FFFFFF',
+    width: 244,
+    backgroundColor: THEME.surface,
     borderRightWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 20,
+    borderColor: THEME.border,
+    paddingHorizontal: 18,
+    paddingTop: 22,
+    paddingBottom: 18,
     justifyContent: 'space-between',
   },
   desktopBrandArea: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
+    gap: 10,
+    marginBottom: 22,
+    paddingHorizontal: 4,
   },
   desktopSubBrand: {
-    fontSize: 10.5,
-    color: '#94A3B8',
-    fontWeight: '600',
+    fontSize: 11,
+    color: THEME.inkMuted,
+    fontWeight: '500',
     marginTop: 1,
-    letterSpacing: 0.2,
   },
   desktopAddGoalBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#4F46E5',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    marginBottom: 24,
-    shadowColor: '#4F46E5',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  desktopAddGoalIcon: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
-    marginRight: 6,
+    gap: 7,
+    backgroundColor: THEME.primary,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    marginBottom: 20,
   },
   desktopAddGoalText: {
     color: '#FFFFFF',
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
   desktopNavList: {
     flex: 1,
-    gap: 6,
+    gap: 4,
   },
   desktopNavItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    gap: 11,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
   },
   desktopNavItemActive: {
-    backgroundColor: '#EEF2FF',
-  },
-  desktopNavIcon: {
-    fontSize: 18,
-    color: '#64748B',
-    marginRight: 12,
-    width: 24,
-    textAlign: 'center',
-  },
-  desktopNavIconActive: {
-    color: '#4F46E5',
+    backgroundColor: THEME.surfaceMuted,
   },
   desktopNavText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
+    fontWeight: '500',
+    color: THEME.inkSecondary,
   },
   desktopNavTextActive: {
-    color: '#4F46E5',
-    fontWeight: '800',
+    color: THEME.ink,
+    fontWeight: '700',
   },
   desktopUserCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    padding: 12,
-    borderRadius: 16,
+    backgroundColor: THEME.bg,
+    padding: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: THEME.border,
   },
   desktopUserInfo: {
     flex: 1,
@@ -787,32 +751,26 @@ const styles = StyleSheet.create({
   desktopUserName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: THEME.ink,
   },
   desktopUserRole: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: THEME.inkMuted,
   },
   desktopLogoutBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-  },
-  desktopLogoutText: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '600',
+    padding: 6,
   },
   desktopMainArea: {
     flex: 1,
     flexDirection: 'column',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: THEME.bg,
     overflow: 'hidden',
   },
   desktopHeader: {
-    height: 64,
-    backgroundColor: '#FFFFFF',
+    height: 60,
+    backgroundColor: THEME.surface,
     borderBottomWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: THEME.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -824,55 +782,55 @@ const styles = StyleSheet.create({
   },
   desktopBreadcrumb: {
     fontSize: 13,
-    color: '#94A3B8',
-    fontWeight: '600',
+    color: THEME.inkMuted,
+    fontWeight: '500',
   },
   desktopBreadcrumbActive: {
-    color: '#1E293B',
-    fontWeight: '800',
+    color: THEME.ink,
+    fontWeight: '700',
   },
   desktopContentContainer: {
     flex: 1,
     width: '100%',
-    maxWidth: 1200,
+    maxWidth: 1140,
     alignSelf: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: THEME.bg,
   },
   desktopLoginFrame: {
-    width: 440,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
+    width: 420,
+    backgroundColor: THEME.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: THEME.border,
     overflow: 'hidden',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.15,
-    shadowRadius: 32,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.05,
+    shadowRadius: 24,
+    elevation: 4,
   },
-
-  // --- 모바일 프레임 및 공통 스타일 ---
   webWrapper: {
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#F8FAFC', // 검은색 빈 공간을 완전히 제거하고 앱 전체와 동일한 미색 배경으로 통일
+    backgroundColor: THEME.bg,
     alignItems: 'center',
     justifyContent: 'flex-start',
-    padding: 0, // 상하좌우 불필요한 외부 여백 제거
+    padding: 0,
   },
   phoneFrame: {
     width: '100%',
-    maxWidth: 480, // 모바일 뷰포트 최대 너비
+    maxWidth: 480,
     height: '100%',
-    maxHeight: '100%', // 브라우저 창 바닥까지 100% 꽉 채움
-    backgroundColor: '#F8FAFC',
+    maxHeight: '100%',
+    backgroundColor: THEME.bg,
     overflow: 'hidden',
-    borderWidth: 0, // 외부 테두리 제거하여 모바일 앱 화면과 완전히 일체화
-    borderRadius: 0, // 하단 및 전체 모서리를 직각으로 평평하게 처리하여 빈 공간 발생 방지
+    borderWidth: 0,
+    borderRadius: 0,
   },
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: THEME.bg,
     borderRadius: 0,
     overflow: 'hidden',
   },
@@ -881,168 +839,104 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 14,
-    backgroundColor: '#F8FAFC', // 바디 배경과 매끄럽게 연결되는 오프화이트 미색
+    paddingTop: 16,
+    paddingBottom: 12,
+    backgroundColor: THEME.bg,
+    borderBottomWidth: 1,
+    borderColor: THEME.border,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  menuBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-    backgroundColor: 'rgba(241, 245, 249, 0.7)',
-  },
-  menuIcon: {
-    fontSize: 18,
-    color: '#1E293B',
-    fontWeight: '700',
-  },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
   brandLogoCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    backgroundColor: '#EDE9FE',
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: THEME.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 7,
-  },
-  brandLogoIcon: {
-    fontSize: 13,
-    color: '#6366F1',
-    fontWeight: '900',
   },
   brandLogoText: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: -0.6,
+    fontSize: 17,
+    fontWeight: '700',
+    color: THEME.ink,
+    letterSpacing: -0.4,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-  },
-  bellBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    backgroundColor: 'rgba(241, 245, 249, 0.7)',
-  },
-  bellIcon: {
-    fontSize: 17,
-  },
-  bellBadge: {
-    position: 'absolute',
-    top: 7,
-    right: 7,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#F97316',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    gap: 10,
   },
   profileBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F3E8FF',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: THEME.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#E9D5FF',
+    borderWidth: 1,
+    borderColor: THEME.accentBorder,
   },
   profileText: {
     fontSize: 13,
-    fontWeight: '800',
-    color: '#6B21A8',
+    fontWeight: '700',
+    color: THEME.accentText,
   },
   body: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: THEME.bg,
   },
   bottomNav: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
     width: '100%',
-    height: 70,
-    backgroundColor: '#FFFFFF',
+    height: 66,
+    backgroundColor: THEME.surface,
     borderTopWidth: 1,
-    borderColor: '#F1F5F9',
-    marginHorizontal: 0, // 좌우 여백 없이 화면 폭에 100% 밀착
-    marginBottom: 0, // 아래쪽 여백 없이 최하단(bottom: 0)에 고정
+    borderColor: THEME.border,
+    marginHorizontal: 0,
+    marginBottom: 0,
     paddingHorizontal: 8,
-    paddingBottom: 6,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 8,
+    paddingBottom: 4,
   },
   navTab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
     paddingVertical: 6,
   },
-  navIcon: {
-    fontSize: 19,
-    color: '#94A3B8',
-    marginBottom: 3,
-  },
-  navIconActive: {
-    color: '#4F46E5',
-    transform: [{ scale: 1.08 }],
-  },
   navLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#94A3B8',
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: THEME.inkSubtle,
     letterSpacing: -0.2,
   },
   navLabelActive: {
-    color: '#4F46E5',
-    fontWeight: '800',
+    color: THEME.ink,
+    fontWeight: '700',
   },
   centerFabWrapper: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -24, // 네비게이션 바 위쪽 중앙에 자연스럽게 걸쳐 있는 형태
+    marginTop: -22,
   },
   centerFab: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#4F46E5',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: THEME.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#4F46E5',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
     borderWidth: 3.5,
-    borderColor: '#FFFFFF',
-  },
-  fabPlus: {
-    color: '#FFFFFF',
-    fontSize: 25,
-    fontWeight: '600',
-    marginTop: -2,
+    borderColor: THEME.surface,
   },
 });

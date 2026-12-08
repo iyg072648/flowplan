@@ -5,11 +5,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   Modal,
-  Platform,
   ActivityIndicator,
 } from 'react-native';
-
+import { X, Play, Pause, RotateCcw, Check } from 'lucide-react';
 import { getApiBaseUrl } from '../store/flowPlanStore';
+import { THEME } from '../theme/tokens';
 
 interface PomodoroTimerModalProps {
   visible: boolean;
@@ -44,37 +44,31 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
 
   const startTimeRef = useRef<Date | null>(null);
 
-  // 모드 변경 시 시간 초기화
   useEffect(() => {
     setIsRunning(false);
     startTimeRef.current = null;
-    if (mode === 'FOCUS_25') {
-      setSecondsLeft(25 * 60);
-    } else if (mode === 'BREAK_5') {
-      setSecondsLeft(5 * 60);
-    } else {
-      setStopwatchSeconds(0);
-    }
+    if (mode === 'FOCUS_25') setSecondsLeft(25 * 60);
+    else if (mode === 'BREAK_5') setSecondsLeft(5 * 60);
+    else setStopwatchSeconds(0);
   }, [mode]);
 
-  // 타이머 틱 인터벌
   useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-
+    let interval: any = null;
     if (isRunning) {
-      if (!startTimeRef.current) {
-        startTimeRef.current = new Date();
-      }
-
+      if (!startTimeRef.current) startTimeRef.current = new Date();
       interval = setInterval(() => {
         if (mode === 'STOPWATCH') {
           setStopwatchSeconds(prev => prev + 1);
         } else {
           setSecondsLeft(prev => {
             if (prev <= 1) {
-              clearInterval(interval!);
+              clearInterval(interval);
               setIsRunning(false);
-              alert(mode === 'FOCUS_25' ? '🎉 25분 뽀모도로 집중 완료! 5분간 휴식해보세요.' : '☕ 휴식 시간이 끝났습니다. 다시 시작해볼까요?');
+              alert(
+                mode === 'FOCUS_25'
+                  ? '25분 집중 세션이 완료되었습니다.'
+                  : '5분 휴식이 끝났습니다.'
+              );
               return 0;
             }
             return prev - 1;
@@ -82,15 +76,10 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
         }
       }, 1000);
     }
-
     return () => {
       if (interval) clearInterval(interval);
     };
   }, [isRunning, mode]);
-
-  const handleStartPause = () => {
-    setIsRunning(!isRunning);
-  };
 
   const handleReset = () => {
     setIsRunning(false);
@@ -100,18 +89,15 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
     else setStopwatchSeconds(0);
   };
 
-  // 순공시간 백엔드 전송 및 세션 저장
   const handleSaveSession = async () => {
     if (isSaving) return;
 
-    let focusedSeconds = 0;
-    if (mode === 'STOPWATCH') {
-      focusedSeconds = stopwatchSeconds;
-    } else if (mode === 'FOCUS_25') {
-      focusedSeconds = 25 * 60 - secondsLeft;
-    } else {
-      focusedSeconds = 5 * 60 - secondsLeft;
-    }
+    const focusedSeconds =
+      mode === 'STOPWATCH'
+        ? stopwatchSeconds
+        : mode === 'FOCUS_25'
+        ? 25 * 60 - secondsLeft
+        : 5 * 60 - secondsLeft;
 
     const focusedMinutes = Math.max(1, Math.round(focusedSeconds / 60));
     const now = new Date();
@@ -137,7 +123,6 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
         });
       }
 
-      alert(`🎉 ${focusedMinutes}분간의 순공 시간이 기록되었습니다!`);
       if (onSessionSaved) {
         onSessionSaved(
           focusedMinutes,
@@ -148,7 +133,6 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
       }
       onClose();
     } catch {
-      alert(`🎉 ${focusedMinutes}분간의 순공 시간이 기록되었습니다!`);
       if (onSessionSaved) {
         onSessionSaved(
           focusedMinutes,
@@ -164,144 +148,96 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
     }
   };
 
-  // 시간 포맷 (MM:SS)
-  const formatTime = (totalSec: number) => {
-    const mins = Math.floor(totalSec / 60);
-    const secs = totalSec % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  };
-
-  const currentDisplayTime =
-    mode === 'STOPWATCH' ? formatTime(stopwatchSeconds) : formatTime(secondsLeft);
-
-  const totalModeSeconds = mode === 'FOCUS_25' ? 25 * 60 : 5 * 60;
-  const progressRatio =
-    mode === 'STOPWATCH'
-      ? Math.min(1, stopwatchSeconds / (60 * 60))
-      : (totalModeSeconds - secondsLeft) / totalModeSeconds;
+  const displaySeconds = mode === 'STOPWATCH' ? stopwatchSeconds : secondsLeft;
+  const mins = String(Math.floor(displaySeconds / 60)).padStart(2, '0');
+  const secs = String(displaySeconds % 60).padStart(2, '0');
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContainer}>
-          {/* 상단 닫기 바 */}
+      <View style={styles.backdrop}>
+        <View style={styles.modalCard}>
           <View style={styles.modalHeader}>
-            <View style={styles.headerTitleRow}>
-              <Text style={styles.headerIcon}>⏱</Text>
-              <Text style={styles.headerTitle}>FlowPlan 뽀모도로</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modalTitle}>집중 타이머</Text>
+              <Text style={styles.modalSubtitle} numberOfLines={1}>
+                {taskTitle}
+              </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeBtnText}>✕</Text>
+            <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
+              <X size={18} color={THEME.inkSecondary} strokeWidth={2} />
             </TouchableOpacity>
           </View>
 
-          {/* 대상 태스크 안내 */}
-          <View style={styles.taskTargetBadge}>
-            <Text style={styles.taskTargetPrefix}>목표 과제:</Text>
-            <Text style={styles.taskTargetName} numberOfLines={1}>
-              {taskTitle}
-            </Text>
-          </View>
-
-          {/* 모드 선택 세그먼트 */}
-          <View style={styles.modeTabs}>
-            <TouchableOpacity
-              style={[styles.modeTab, mode === 'FOCUS_25' && styles.modeTabActive]}
-              onPress={() => setMode('FOCUS_25')}
-            >
-              <Text style={[styles.modeTabText, mode === 'FOCUS_25' && styles.modeTabTextActive]}>
-                🍅 25분 집중
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.modeTab, mode === 'BREAK_5' && styles.modeTabActive]}
-              onPress={() => setMode('BREAK_5')}
-            >
-              <Text style={[styles.modeTabText, mode === 'BREAK_5' && styles.modeTabTextActive]}>
-                ☕ 5분 휴식
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.modeTab, mode === 'STOPWATCH' && styles.modeTabActive]}
-              onPress={() => setMode('STOPWATCH')}
-            >
-              <Text style={[styles.modeTabText, mode === 'STOPWATCH' && styles.modeTabTextActive]}>
-                ⏱ 스톱워치
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* 타이머 비주얼 (원형 도넛 다이얼) */}
-          <View style={styles.dialContainer}>
-            <View
-              style={[
-                styles.dialOuterRing,
-                mode === 'BREAK_5' && styles.dialOuterRingBreak,
-                isRunning && styles.dialOuterRingRunning,
-              ]}
-            >
-              <View style={styles.dialInner}>
-                <Text style={styles.timerDigits}>{currentDisplayTime}</Text>
-                <Text style={styles.timerSubLabel}>
-                  {mode === 'FOCUS_25'
-                    ? isRunning
-                      ? '깊이 몰입하는 중 ✨'
-                      : '준비되셨나요?'
-                    : mode === 'BREAK_5'
-                    ? '편안하게 숨 고르기 ☕'
-                    : '자유 측정 모드 ⏱'}
+          <View style={styles.modeRow}>
+            {(
+              [
+                { key: 'FOCUS_25', label: '25분 집중' },
+                { key: 'BREAK_5', label: '5분 휴식' },
+                { key: 'STOPWATCH', label: '스톱워치' },
+              ] as const
+            ).map(item => (
+              <TouchableOpacity
+                key={item.key}
+                style={[styles.modeBtn, mode === item.key && styles.modeBtnActive]}
+                onPress={() => setMode(item.key)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.modeText, mode === item.key && styles.modeTextActive]}>
+                  {item.label}
                 </Text>
-              </View>
-            </View>
+              </TouchableOpacity>
+            ))}
           </View>
 
-          {/* 완료 시 태스크 완료 체크 옵션 */}
+          <View style={styles.clockFace}>
+            <Text style={styles.clockDigits}>
+              {mins}:{secs}
+            </Text>
+            <Text style={styles.clockStatus}>{isRunning ? '집중 진행 중' : '대기 중'}</Text>
+          </View>
+
+          <View style={styles.controlRow}>
+            <TouchableOpacity style={styles.resetBtn} onPress={handleReset} activeOpacity={0.8}>
+              <RotateCcw size={16} color={THEME.ink} strokeWidth={2} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.playBtn}
+              onPress={() => setIsRunning(!isRunning)}
+              activeOpacity={0.85}
+            >
+              {isRunning ? (
+                <Pause size={18} color="#FFFFFF" strokeWidth={2} />
+              ) : (
+                <Play size={18} color="#FFFFFF" strokeWidth={2} />
+              )}
+              <Text style={styles.playBtnText}>{isRunning ? '일시정지' : '시작하기'}</Text>
+            </TouchableOpacity>
+          </View>
+
           {taskId && (
             <TouchableOpacity
-              style={styles.completeCheckRow}
+              style={styles.checkRow}
               onPress={() => setCompleteTaskOnFinish(!completeTaskOnFinish)}
-              activeOpacity={0.8}
+              activeOpacity={0.7}
             >
               <View style={[styles.checkbox, completeTaskOnFinish && styles.checkboxChecked]}>
-                {completeTaskOnFinish && <Text style={styles.checkIcon}>✓</Text>}
+                {completeTaskOnFinish && <Check size={12} color="#FFFFFF" strokeWidth={2.75} />}
               </View>
-              <Text style={styles.completeCheckText}>
-                세션 종료 시 이 할 일을 '완료' 상태로 변경
-              </Text>
+              <Text style={styles.checkLabel}>기록 저장 시 이 과제를 완료로 표시</Text>
             </TouchableOpacity>
           )}
 
-          {/* 컨트롤 액션 버튼들 */}
-          <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.resetBtn} onPress={handleReset} activeOpacity={0.7}>
-              <Text style={styles.resetBtnText}>🔄 초기화</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.mainControlBtn,
-                isRunning ? styles.pauseBtn : styles.startBtn,
-              ]}
-              onPress={handleStartPause}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.mainControlText}>{isRunning ? '⏸ 일시정지' : '▶ 집중 시작'}</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* 순공시간 저장 버튼 */}
           <TouchableOpacity
-            style={styles.saveSessionBtn}
+            style={styles.saveBtn}
             onPress={handleSaveSession}
-            activeOpacity={0.85}
             disabled={isSaving}
+            activeOpacity={0.85}
           >
             {isSaving ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
+              <ActivityIndicator color={THEME.accentText} />
             ) : (
-              <Text style={styles.saveSessionText}>💾 학습 종료 및 순공시간 기록하기</Text>
+              <Text style={styles.saveBtnText}>집중 기록 저장하고 종료</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -311,227 +247,102 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    backgroundColor: 'rgba(24, 24, 27, 0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
-  modalContainer: {
+  modalCard: {
     width: '100%',
-    maxWidth: 420,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.25,
-    shadowRadius: 32,
-    elevation: 10,
+    maxWidth: 400,
+    backgroundColor: THEME.surface,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: THEME.border,
+    padding: 24,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  headerIcon: {
-    fontSize: 20,
-    marginRight: 8,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  closeBtn: {
-    padding: 6,
-  },
-  closeBtnText: {
-    fontSize: 18,
-    color: '#94A3B8',
-    fontWeight: '700',
-  },
-  taskTargetBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    alignItems: 'flex-start',
     marginBottom: 18,
+  },
+  modalTitle: { fontSize: 17, fontWeight: '700', color: THEME.ink },
+  modalSubtitle: { fontSize: 13, color: THEME.inkSecondary, marginTop: 2 },
+  closeBtn: { padding: 4 },
+  modeRow: {
+    flexDirection: 'row',
+    backgroundColor: THEME.bg,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: THEME.border,
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 22,
   },
-  taskTargetPrefix: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#4F46E5',
-    marginRight: 6,
-  },
-  taskTargetName: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  modeTabs: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 14,
-    padding: 4,
-    marginBottom: 24,
-  },
-  modeTab: {
-    flex: 1,
-    paddingVertical: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 11,
-  },
-  modeTabActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  modeTabText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  modeTabTextActive: {
-    color: '#4F46E5',
-    fontWeight: '800',
-  },
-  dialContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-  },
-  dialOuterRing: {
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    borderWidth: 8,
-    borderColor: '#EDE9FE',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
-  },
-  dialOuterRingBreak: {
-    borderColor: '#DCFCE7',
-  },
-  dialOuterRingRunning: {
-    borderColor: '#4F46E5',
-  },
-  dialInner: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  timerDigits: {
-    fontSize: 44,
-    fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: -1,
-    marginBottom: 6,
-    fontVariant: ['tabular-nums'],
-  },
-  timerSubLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  completeCheckRow: {
-    flexDirection: 'row',
+  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 7, alignItems: 'center' },
+  modeBtnActive: { backgroundColor: THEME.surface },
+  modeText: { fontSize: 12.5, fontWeight: '600', color: THEME.inkMuted },
+  modeTextActive: { color: THEME.ink, fontWeight: '700' },
+  clockFace: {
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    borderRadius: 16,
+    paddingVertical: 32,
     alignItems: 'center',
     marginBottom: 20,
-    paddingHorizontal: 4,
   },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#CBD5E1',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  checkboxChecked: {
-    backgroundColor: '#4F46E5',
-    borderColor: '#4F46E5',
-  },
-  checkIcon: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  completeCheckText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
-  },
-  resetBtn: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  resetBtnText: {
-    fontSize: 14,
+  clockDigits: {
+    fontSize: 48,
     fontWeight: '700',
-    color: '#475569',
+    color: THEME.ink,
+    letterSpacing: -1,
   },
-  mainControlBtn: {
-    flex: 2,
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#4F46E5',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  startBtn: {
-    backgroundColor: '#4F46E5',
-  },
-  pauseBtn: {
-    backgroundColor: '#F59E0B',
-  },
-  mainControlText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  saveSessionBtn: {
-    backgroundColor: '#0F172A',
-    paddingVertical: 14,
-    borderRadius: 14,
+  clockStatus: { fontSize: 12.5, color: THEME.inkMuted, marginTop: 6 },
+  controlRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  resetBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: THEME.bg,
+    borderWidth: 1,
+    borderColor: THEME.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveSessionText: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
+  playBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: THEME.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
+  playBtnText: { fontSize: 14, fontWeight: '600', color: '#FFFFFF' },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
+  checkbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: THEME.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxChecked: { backgroundColor: THEME.accent, borderColor: THEME.accent },
+  checkLabel: { fontSize: 12.5, color: THEME.inkSecondary },
+  saveBtn: {
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: THEME.accentSoft,
+    borderWidth: 1,
+    borderColor: THEME.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnText: { fontSize: 13.5, fontWeight: '700', color: THEME.accentText },
 });

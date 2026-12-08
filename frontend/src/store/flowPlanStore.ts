@@ -43,7 +43,7 @@ export interface FlowPlanState {
 
 const STORAGE_KEY = 'flowplan_app_state_v1';
 
-export const GOAL_COLORS = ['#4F46E5', '#10B981', '#8B5CF6', '#F59E0B', '#EC4899', '#0EA5E9'];
+export const GOAL_COLORS = ['#14532D', '#1D4ED8', '#B45309', '#9F1239', '#0F766E', '#4338CA'];
 
 export const getTodayDateStr = (): string => {
   const now = new Date();
