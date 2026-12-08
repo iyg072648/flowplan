@@ -1,47 +1,120 @@
-# 📝 2학기 프로젝트 제안서
+# FlowPlan — AI 기반 적응형 스터디 플래너
 
-## 1. 프로젝트명
-**FlowPlan (플로우플랜) : 목표 달성을 위한 AI 기반 적응형(Adaptive) 스터디 플래너**
+[![License: MIT](https://img.shields.io/badge/License-MIT-14532D.svg)](./LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live-GitHub%20Pages-18181B.svg)](https://iyg072648.github.io/flowplan/)
+[![CI/CD](https://github.com/iyg072648/flowplan/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/iyg072648/flowplan/actions/workflows/ci-cd.yml)
+[![Jest Coverage & E2E](https://github.com/iyg072648/flowplan/actions/workflows/test-coverage-e2e.yml/badge.svg)](https://github.com/iyg072648/flowplan/actions/workflows/test-coverage-e2e.yml)
 
-## 2. 프로젝트 배경 및 문제 정의
-*   **문제점:** 대다수의 학생 및 수험생들은 방대한 분량의 학습(전공 서적, 자격증 시험 등)을 앞두고 초기 계획을 세우는 데 큰 어려움을 겪습니다. 또한, 불가피한 사정으로 하루 이틀 학습이 밀리게 되면, 기존의 고정된 계획표는 무용지물이 되고 결국 학습을 포기하거나 벼락치기를 하게 되는 악순환이 발생합니다.
-*   **해결책:** 사용자가 학습할 분량과 기간만 입력하면 AI가 매일의 적정 학습량을 분배해 주고, 진도가 밀렸을 경우 남은 기간에 맞춰 **자동으로 스케줄을 재조정(Rescheduling)** 해주는 능동적인 플래너가 필요합니다.
+**FlowPlan**은 방대한 학습 분량을 목표 기간에 맞춰 일별 과제로 자동 분할하고, 학습이 밀렸을 때 남은 기간에 맞게 동적으로 재조정(Adaptive Rescheduling)해 주는 오픈소스 스터디 플래너입니다.
 
-## 3. 핵심 기능 (Core Features)
-1.  **AI 스마트 목표 분할 (Smart Task Breakdown)**
-    *   사용자가 전공 서적의 목차 사진을 찍어 올리거나 텍스트로 입력하면, OCR(광학 문자 인식) 및 LLM을 활용해 챕터별 난이도와 분량을 분석합니다.
-    *   설정한 목표 기간에 맞춰 매일 해야 할 구체적인 Task(예: 3장 1절~2절 읽고 요약하기)로 자동 분할하여 캘린더에 등록합니다.
-2.  **동적 스케줄링 및 피드백 (Adaptive Rescheduling)**
-    *   가장 핵심적인 기능으로, 사용자가 특정 일자의 Task를 완료하지 못했을 경우 '재조정' 버튼을 누르면 AI가 남은 학습 기간과 기존 학습 페이스를 계산하여 **초과된 분량을 남은 일자에 합리적으로 재분배**합니다.
-3.  **학습 몰입도 측정 및 시각화 (Focus Tracker & Analytics)**
-    *   앱 내에 뽀모도로(Pomodoro) 타이머를 내장하여 실제 집중해서 공부한 시간(순공 시간)을 측정합니다.
-    *   목표 달성률, 일간/주간 학습 시간 통계를 차트로 시각화하여 제공하고, AI가 학습 패턴을 분석해 "금요일 오후에 집중력이 떨어지니, 해당 시간엔 복습을 배치할까요?"와 같은 맞춤형 조언을 제공합니다.
+- **라이브 웹 앱**: https://iyg072648.github.io/flowplan/
+- **패키지 레지스트리 (npm & Docker GHCR)**: https://github.com/iyg072648/flowplan/packages
 
-## 4. 기술 스택 (Tech Stack)
-*   **Frontend (모바일 앱 혹은 PWA):** React Native 또는 Flutter (안드로이드/iOS 동시 지원)
-*   **Backend:** Node.js (Express) 또는 Spring Boot
-*   **Database:** MySQL (사용자 데이터, 스케줄 정보)
-*   **AI & 3rd Party API:**
-    *   OpenAI API (GPT-4o/3.5-turbo): 일정 분할 및 재조정 프롬프팅
-    *   Google Cloud Vision API (또는 Tesseract): 교재 목차 이미지 OCR 인식
-*   **협업 및 배포:** GitHub, Notion(문서화), AWS (EC2/RDS) 또는 Vercel/Render
+---
 
-## 5. 16주 개발 마일스톤 (Milestone)
+## 주요 기능
 
-| 주차 | 단계 | 상세 업무 내용 | 산출물 |
-| :--- | :--- | :--- | :--- |
-| **1~2주** | **기획 및 설계** | - 요구사항 정의서(PRD) 작성<br>- 화면 와이어프레임 및 흐름도(User Flow) 기획<br>- AI 프롬프트 방향성 리서치 | 요구사항 정의서, 화면 설계서(Figma) |
-| **3~4주** | **시스템 설계** | - DB 스키마(ERD) 설계<br>- RESTful API 명세서 작성<br>- 프론트/백엔드 개발 환경 및 리포지토리 세팅 | ERD, API 명세서(Swagger), 초기 세팅 코드 |
-| **5~6주** | **기반 기능 구현** | - 회원가입/로그인 (OAuth 2.0 연동)<br>- DB 서버 구축 및 연결 연동 테스트<br>- 캘린더/To-do 리스트 기본 UI 구현 | 기본 API 엔드포인트, 사용자 인증 기능 |
-| **7~8주** | **핵심기능 (1)** | - 목차 이미지 OCR 텍스트 추출 로직 구현<br>- OpenAI API 연동 및 **'목표 분할 프롬프트'** 튜닝<br>- 추출된 스케줄을 DB에 저장 및 UI 출력 | 목표 분할 API 및 프론트엔드 연동 결과물 |
-| **9~10주** | **핵심기능 (2)** | - 학습 지연 발생 시 **'동적 재조정(Rescheduling)'** 알고리즘 구현<br>- 재조정된 스케줄 캘린더 즉각 반영 로직 | 적응형 스케줄링 기능 동작 |
-| **11~12주** | **핵심기능 (3)** | - 타이머 기능(시작/정지/휴식) 구현 및 백엔드 연동<br>- 누적 학습 데이터 기반 통계 차트(Chart.js 등) 시각화 | 타이머 및 통계 대시보드 화면 |
-| **13~14주** | **QA 및 버그픽스** | - 프론트엔드-백엔드 전체 통합 테스트<br>- 예외 처리(빈 텍스트 입력, API 통신 지연 등)<br>- UI/UX 폴리싱 및 애니메이션 추가 | 버그 리포트 및 수정된 안정화 버전 |
-| **15주차** | **배포 및 테스트** | - 클라우드 서버(AWS 등) 배포<br>- 팀원 및 지인 대상 베타 테스트(피드백 수집) | 실제 서비스 접속 링크 |
-| **16주차** | **마무리** | - 사용자 피드백 기반 최종 버그 수정<br>- 프로젝트 결과 보고서 작성 및 발표 시연(PPT, 영상) 준비 | 최종 발표 자료, 시연 영상 |
+1. **목표 생성 & 자동 일정 분배**
+   - 교재 목차(OCR 텍스트 추출 및 직접 입력)를 시작일~마감일 사이에 균등/AI 기반으로 자동 분할해 캘린더에 등록합니다.
+2. **동적 일정 재조정 (Adaptive Rescheduling)**
+   - 미완료된 과거 과제를 감지하여 남은 가용 날짜에 부하를 고려해 자동 재배치합니다.
+3. **뽀모도로 집중 타이머 & 학습 통계**
+   - 25분 집중·5분 휴식·스톱워치 모드를 지원하며, 누적 집중 시간과 목표별 달성률을 주간/월간 차트로 시각화합니다.
+4. **Feature Flag & A/B 테스트 실험 체계**
+   - 4종의 Feature Flag(환경변수·대상 사용자 Allowlist·실시간 토글)와 결정적 해시 기반 A/B 테스트(`hero_cta_experiment_v1`) 및 이벤트 추적을 지원합니다.
+5. **완전 자동화된 DevOps 파이프라인**
+   - GitHub Pages 프로덕션/PR 프리뷰 배포, GitHub Packages npm 배포(`1.0.0 → 1.0.1`), GHCR Docker 이미지 빌드/푸시, GCP Cloud Run 배포, Canary `1%→10%→50%→100%` 자동 롤백, Dependabot 정책, `npm audit`/Snyk 보안 스캔, Jest 80%+ 커버리지 및 Playwright E2E CI를 제공합니다.
 
-## 6. 프로젝트 Wiki & 가이드 문서
-프로젝트 설정, 개발 가이드, 트러블슈팅 문서는 아래 Wiki에서 확인하실 수 있습니다:
-- 🚀 **[Getting Started](docs/wiki/Getting-Started.md)**: 로컬 개발 환경 설치 및 실행 가이드
-- 🛠️ **[Development Guide](docs/wiki/Development-Guide.md)**: 브랜치 전략, 커밋 컨벤션, 코드 리뷰 규칙
-- 🚨 **[Troubleshooting](docs/wiki/Troubleshooting.md)**: 개발 중 자주 발생하는 오류 및 해결 방법
+---
+
+## 기술 스택
+
+| 영역 | 기술 |
+| :--- | :--- |
+| **Frontend** | React 18, TypeScript, Vite, React Native Web, Lucide Icons, Pretendard |
+| **Backend** | Node.js 20, Express 5, TypeScript, MySQL 2, JWT, OpenAI API, Google Cloud Vision |
+| **Testing** | Jest (`ts-jest`, 80%+ 커버리지 임계치), Node Test Runner, Playwright E2E |
+| **DevOps & Security** | GitHub Actions, Docker (Multi-stage), GHCR, GitHub Packages, GitHub Pages, GCP Cloud Run, Dependabot, npm audit/Snyk |
+
+---
+
+## 빠른 시작 (Quick Start)
+
+### 1. 저장소 클론
+```bash
+git clone https://github.com/iyg072648/flowplan.git
+cd flowplan
+```
+
+### 2. 프론트엔드 실행
+```bash
+cd frontend
+npm install
+npm run dev
+# http://localhost:3000 접속
+```
+
+### 3. 백엔드 실행
+```bash
+cd backend
+npm install
+npm run build
+npm start
+# http://localhost:5000/health 확인
+```
+
+### 4. Docker Compose로 한 번에 실행
+```bash
+docker compose up -d
+# Backend: http://localhost:5000/health
+```
+
+---
+
+## 테스트 실행
+
+```bash
+# 백엔드 Jest 단위 테스트 + 80% 이상 커버리지 검증
+cd backend
+npm run test:coverage
+
+# 프론트엔드 Playwright E2E 테스트 (실패 시 스크린샷 자동 저장)
+cd ../frontend
+npm run build
+npm run test:e2e
+```
+
+---
+
+## 프로젝트 구조
+
+```text
+flowplan/
+├── .github/                  # CI/CD, Pages/PR 프리뷰, Docker, Canary, 보안 스캔, Dependabot
+├── backend/                  # Express + TypeScript API 서버, Jest 단위/통합 테스트, Dockerfile
+├── frontend/                 # React + Vite 웹 앱, 디자인 토큰, Feature Flag, Playwright E2E
+├── deploy/                   # GCP Cloud Run 스펙, Monitoring 정책, Canary 롤아웃 정책
+├── docs/                     # 아키텍처, 배포 전략, TDD/E2E 리포트, OSS 라이선스·Inner Source 로드맵
+├── CODE_OF_CONDUCT.md        # 오픈소스 행동 강령 (Contributor Covenant v2.1)
+├── CONTRIBUTING.md           # 기여 가이드라인
+├── LICENSE                   # MIT License
+└── docker-compose.yml        # 로컬 MySQL + Backend 컨테이너 구성
+```
+
+---
+
+## 핵심 문서
+
+- [기여 가이드라인 (CONTRIBUTING.md)](./CONTRIBUTING.md)
+- [행동 강령 (CODE_OF_CONDUCT.md)](./CODE_OF_CONDUCT.md)
+- [OSS 라이선스 비교 분석 & Inner Source 도입 로드맵](./docs/OSS_License_Analysis_and_InnerSource_Roadmap.md)
+- [Docker 기반 배포 파이프라인 전략](./docs/Docker_Deployment_Strategy.md)
+- [Feature Flag · A/B 테스트 · Canary 롤아웃 리포트](./docs/Feature_Flags_AB_Canary_Report.md)
+- [Jest 80%+ 커버리지 · TDD · Playwright E2E 리포트](./docs/TDD_Coverage_E2E_Report.md)
+- [Getting Started Wiki](./docs/wiki/Getting-Started.md) · [Development Guide](./docs/wiki/Development-Guide.md) · [Troubleshooting](./docs/wiki/Troubleshooting.md)
+
+---
+
+## 라이선스
+
+이 프로젝트는 **[MIT License](./LICENSE)** 하에 배포됩니다. 누구나 자유롭게 사용, 수정, 배포할 수 있습니다.
