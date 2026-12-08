@@ -1,8 +1,20 @@
 {
-  "name": "backend",
+  "name": "@iyg072648/flowplan-backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "FlowPlan AI 학습 플래너 백엔드 서비스 패키지",
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "package.json"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iyg072648/flowplan.git",
+    "directory": "backend"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",

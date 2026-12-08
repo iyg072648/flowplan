@@ -1,0 +1,200 @@
+name: Security Vulnerability Scan (npm audit & Snyk)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    # 매주 월요일 09:00 KST (00:00 UTC) 정기 보안 스캔
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  security-events: write
+
+jobs:
+  security-scan:
+    name: 🛡️ npm audit & Snyk Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+
+      - name: 🔍 Run npm audit (Backend & Frontend)
+        id: npm_audit
+        shell: bash
+        run: |
+          mkdir -p security-reports
+
+          echo "🔍 Auditing backend..."
+          (cd backend && npm audit --json > ../security-reports/backend-audit.json || true)
+
+          echo "🔍 Auditing frontend..."
+          (cd frontend && npm audit --json > ../security-reports/frontend-audit.json || true)
+
+      - name: 🛡️ Run Snyk Security Scan (when SNYK_TOKEN is configured)
+        if: ${{ secrets.SNYK_TOKEN != '' }}
+        continue-on-error: true
+        uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --file=backend/package.json --severity-threshold=high --json-file-output=security-reports/snyk-backend.json
+
+      - name: 📊 Generate Consolidated Security Report
+        id: generate_report
+        shell: bash
+        env:
+          HAS_SNYK_TOKEN: ${{ secrets.SNYK_TOKEN != '' }}
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+
+          function parseAudit(filePath) {
+            try {
+              const raw = fs.readFileSync(filePath, 'utf8');
+              const data = JSON.parse(raw);
+              const vulns = data?.metadata?.vulnerabilities || {};
+              const advisories = Object.entries(data?.vulnerabilities || {}).map(([pkg, info]) => ({
+                pkg,
+                severity: info.severity || 'unknown',
+                fixAvailable: Boolean(info.fixAvailable),
+              }));
+              return {
+                info: vulns.info || 0,
+                low: vulns.low || 0,
+                moderate: vulns.moderate || 0,
+                high: vulns.high || 0,
+                critical: vulns.critical || 0,
+                total: vulns.total || 0,
+                advisories,
+              };
+            } catch (e) {
+              return { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0, advisories: [], error: e.message };
+            }
+          }
+
+          const backend = parseAudit('security-reports/backend-audit.json');
+          const frontend = parseAudit('security-reports/frontend-audit.json');
+          const hasSnyk = process.env.HAS_SNYK_TOKEN === 'true';
+          const totalHighCritical = backend.high + backend.critical + frontend.high + frontend.critical;
+          const totalAll = backend.total + frontend.total;
+          const scanDate = new Date().toISOString().split('T')[0];
+
+          const topIssues = [
+            ...backend.advisories.map(a => ({ scope: 'backend', ...a })),
+            ...frontend.advisories.map(a => ({ scope: 'frontend', ...a })),
+          ]
+            .filter(a => ['critical', 'high', 'moderate'].includes(a.severity))
+            .slice(0, 15);
+
+          const lines = [
+            `# 🛡️ 자동화 보안 스캔 리포트 (${scanDate})`,
+            '',
+            `> **실행 트리거**: \`${process.env.GITHUB_EVENT_NAME}\` | **커밋**: \`${(process.env.GITHUB_SHA || '').slice(0, 7)}\``,
+            '',
+            '## 1. npm audit 취약점 요약',
+            '| 대상 | Critical | High | Moderate | Low | 합계 |',
+            '| --- | :---: | :---: | :---: | :---: | :---: |',
+            `| **backend** | ${backend.critical} | ${backend.high} | ${backend.moderate} | ${backend.low} | **${backend.total}** |`,
+            `| **frontend** | ${frontend.critical} | ${frontend.high} | ${frontend.moderate} | ${frontend.low} | **${frontend.total}** |`,
+            `| **전체 합계** | **${backend.critical + frontend.critical}** | **${backend.high + frontend.high}** | **${backend.moderate + frontend.moderate}** | **${backend.low + frontend.low}** | **${totalAll}** |`,
+            '',
+            '## 2. Snyk 연동 상태',
+            hasSnyk
+              ? '- ✅ `SNYK_TOKEN` 기반 Snyk 정적 의존성 스캔이 수행되었습니다.'
+              : '- ℹ️ `SNYK_TOKEN` 시크릿이 미등록 상태이므로 `npm audit` 결과 중심으로 리포트가 생성되었습니다. (Repository Secrets에 `SNYK_TOKEN`을 등록하면 Snyk 스캔이 자동 활성화됩니다.)',
+            '',
+            '## 3. 주요 감지 항목 (Moderate 이상 상위 15건)',
+          ];
+
+          if (topIssues.length === 0) {
+            lines.push('- ✅ Moderate 이상 심각도의 취약점이 발견되지 않았습니다.');
+          } else {
+            lines.push('| 영역 | 패키지 | 심각도 | 자동 패치 가능 |');
+            lines.push('| --- | --- | :---: | :---: |');
+            for (const item of topIssues) {
+              lines.push(`| \`${item.scope}\` | \`${item.pkg}\` | **${item.severity.toUpperCase()}** | ${item.fixAvailable ? '✅ 가능' : '⚠️ 수동 확인'} |`);
+            }
+          }
+
+          lines.push('', '---', '*이 리포트는 `.github/workflows/security-scan.yml`에 의해 자동 생성되었습니다.*');
+
+          const report = lines.join('\n');
+          fs.writeFileSync('security-reports/security-audit-report.md', report, 'utf8');
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
+          }
+          if (process.env.GITHUB_OUTPUT) {
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `total_vulns=${totalAll}\nhigh_critical=${totalHighCritical}\n`);
+          }
+          EOF
+
+      - name: 📤 Upload Security Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-audit-report
+          path: security-reports/
+          retention-days: 14
+
+      - name: 🎫 Create or Update Security Report Issue
+        if: github.event_name != 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const reportBody = fs.readFileSync('security-reports/security-audit-report.md', 'utf8');
+            const issueTitle = '🛡️ [자동 보안 스캔] npm audit / Snyk 취약점 리포트';
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            // security 라벨이 없으면 자동 생성
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: 'security' });
+            } catch {
+              await github.rest.issues.createLabel({
+                owner,
+                repo,
+                name: 'security',
+                color: 'd73a4a',
+                description: '보안 취약점 스캔 및 의존성 보안 리포트',
+              });
+            }
+
+            // 기존 오픈된 보안 리포트 이슈 검색
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: 'security',
+            });
+
+            const existing = issues.find(i => i.title === issueTitle);
+            if (existing) {
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: existing.number,
+                body: reportBody,
+              });
+              console.log(`✅ Updated existing security report issue #${existing.number}`);
+            } else {
+              const { data: created } = await github.rest.issues.create({
+                owner,
+                repo,
+                title: issueTitle,
+                body: reportBody,
+                labels: ['security'],
+              });
+              console.log(`✅ Created new security report issue #${created.number}`);
+            }

@@ -1,0 +1,56 @@
+name: Publish npm Package to GitHub Packages
+
+on:
+  release:
+    types: [published]
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish-npm:
+    name: 📦 Build, Test & Publish npm Package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js with GitHub Packages Registry
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@iyg072648'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: 📦 Install Dependencies
+        run: npm ci || npm install
+
+      - name: ⚙️ Build TypeScript
+        run: npm run build
+
+      - name: 🧪 Run Automated Tests
+        run: npm test
+
+      - name: 🚀 Publish to GitHub Packages
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 📝 Publish Summary
+        run: |
+          PKG_NAME=$(node -p "require('./package.json').name")
+          PKG_VER=$(node -p "require('./package.json').version")
+          echo "## 📦 GitHub Packages 배포 완료" >> $GITHUB_STEP_SUMMARY
+          echo "- **패키지명**: \`${PKG_NAME}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **버전**: \`${PKG_VER}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **레지스트리**: \`https://npm.pkg.github.com\`" >> $GITHUB_STEP_SUMMARY

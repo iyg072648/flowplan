@@ -29,6 +29,7 @@ export const initDB = async () => {
       port: dbPort,
       user: dbUser,
       password: dbPassword,
+      connectTimeout: 2000,
     });
 
     await rootConnection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`);
