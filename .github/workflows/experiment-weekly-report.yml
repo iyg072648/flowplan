@@ -63,8 +63,17 @@ jobs:
             `- **Z-Score**: \`${metrics.comparison.zScore}\`, **p-value**: \`${metrics.comparison.pValue}\` (${metrics.comparison.isStatisticallySignificant ? '✅ 통계적 유의성 확보' : '⚠️ 유의성 미달'})`,
             `- **의사결정**: **${metrics.decision}** — 상세 결정 기록은 \`docs/Experiment_Pivot_Persevere_Decision.md\`를 참고하세요.`,
             '',
-            '## 3. 10명 LLM 페르소나 주요 피드백 요약',
-            ...feedbacks.map(f => `- **${f.name} (${f.role})** [Variant ${f.assignedVariant}, ★${f.satisfactionScore}]: ${f.qualitativeFeedback}`),
+            '## 3. 10명 LLM 페르소나 시나리오 평가 요약 (긍정·비판 포함)',
+            '| 이름 | 역할 | Variant | 만족도 | 이탈위험 | 핵심 Pain Point |',
+            '| :--- | :--- | :---: | :---: | :---: | :--- |',
+            ...feedbacks.map(
+              f => `| **${f.name}** | ${f.role} | ${f.assignedVariant} | ★${f.satisfactionScore} | \`${f.dropOffRisk}\` | ${f.keyPainPoint} |`
+            ),
+            '',
+            '### 원문 피드백 하이라이트',
+            ...feedbacks.map(
+              f => `- **${f.name} (${f.role}, ★${f.satisfactionScore})**: "${f.qualitativeFeedback}"`
+            ),
             '',
             '---',
             '*이 리포트는 `.github/workflows/experiment-weekly-report.yml`에 의해 자동 수집·발행되었습니다.*',

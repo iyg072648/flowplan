@@ -64,33 +64,27 @@ async function run() {
     throw new Error(`최소 10명의 페르소나가 필요합니다. 현재: ${personas.length}`);
   }
 
-  // 1. 10명 페르소나에 A/B Variant 결정적 할당 및 시나리오 기반 피드백 수집
+  // 1. 10명 페르소나에 A/B Variant 결정적 할당 및 개별 시나리오·고유 말투 피드백 수집
   const personaFeedbacks = personas.map((p, idx) => {
     const bucket = computeDeterministicBucket(`${EXPERIMENT_ID}:${p.id}`);
     const variant = bucket < 50 ? 'A' : 'B';
-    const baseSatisfaction = variant === 'B' ? 4.3 : 3.9;
-    const score = Number(
-      Math.min(5.0, Math.max(3.2, baseSatisfaction + (seededRand(p.id) - 0.4) * 0.8)).toFixed(1)
-    );
 
     return {
       personaId: p.id,
       name: p.name,
+      age: p.age,
       role: p.role,
       device: p.device,
+      studyPattern: p.studyPattern,
       assignedVariant: variant,
       bucket,
       llmPersonaPrompt: p.llmSystemPrompt,
-      scenarioEvaluated: [
-        '로그인 및 목표 설정',
-        '목차 입력 -> 일별 일정 자동 분배',
-        '지연 일정 동적 재조정',
-        variant === 'B' ? 'CTA("25분 바로 집중하기") -> 뽀모도로 기록' : 'CTA("뽀모도로 시작") -> 뽀모도로 기록',
-        '주간/월간 통계 차트 확인',
-      ],
-      satisfactionScore: score,
-      npsScore: score >= 4.4 ? 9 : score >= 4.0 ? 8 : 7,
-      qualitativeFeedback: p.feedbackTheme,
+      scenarioEvaluated: p.scenarioSteps,
+      satisfactionScore: p.satisfactionScore,
+      npsScore: p.npsScore,
+      dropOffRisk: p.dropOffRisk,
+      keyPainPoint: p.painPoint,
+      qualitativeFeedback: p.qualitativeFeedback,
       evaluatedAt: addDays(START_DATE, idx % DURATION_DAYS),
     };
   });
