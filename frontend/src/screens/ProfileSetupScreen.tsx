@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getApiBaseUrl } from '../store/flowPlanStore';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 
 interface ProfileSetupScreenProps {
@@ -23,22 +24,25 @@ export const ProfileSetupScreen: React.FC<ProfileSetupScreenProps> = ({ accessTo
 
     setIsSubmitting(true);
     try {
-      const response = await fetch('http://localhost:5000/api/users/me', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({
-          nickname,
-          target_exam: targetExam,
-        }),
-      });
+      const apiBase = getApiBaseUrl();
+      if (apiBase) {
+        const response = await fetch(`${apiBase}/api/users/me`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            nickname,
+            target_exam: targetExam,
+          }),
+        });
 
-      const data = await response.json();
+        const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.error || '프로필 설정 저장에 실패했습니다.');
+        if (!response.ok) {
+          throw new Error(data.error || '프로필 설정 저장에 실패했습니다.');
+        }
       }
 
       Alert.alert('환영합니다!', '프로필 설정이 완료되었습니다.', [

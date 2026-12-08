@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,85 +9,113 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { PomodoroTimerModal } from '../components/PomodoroTimerModal';
-
-interface Task {
-  id: string;
-  title: string;
-  goalName: string;
-  goalColor: string;
-  durationMinutes: number;
-  isDone: boolean;
-  scheduledDate?: string;
-}
+import {
+  TaskItem,
+  StudySessionItem,
+  getTodayDateStr,
+  addDaysToDateStr,
+} from '../store/flowPlanStore';
 
 interface HomeScreenProps {
   nickname: string;
   targetExam: string;
   accessToken?: string;
+  tasks: TaskItem[];
+  sessions: StudySessionItem[];
+  onToggleTask: (taskId: string) => void;
+  onRescheduleDelayed: () => number;
+  onRecordSession: (payload: {
+    focusedMinutes: number;
+    taskId?: string;
+    startTime: string;
+    endTime: string;
+    completeTask?: boolean;
+  }) => void;
   onNavigateToCalendar: () => void;
   onNavigateToGoalCreate: () => void;
 }
+
+const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   nickname,
   targetExam,
   accessToken,
+  tasks,
+  sessions,
+  onToggleTask,
+  onRescheduleDelayed,
+  onRecordSession,
   onNavigateToCalendar,
   onNavigateToGoalCreate,
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 860;
 
-  const [tasks, setTasks] = useState<Task[]>([
-    {
-      id: 'task-1',
-      title: '수학 Ⅰ • 지수와 로그 개념 정리',
-      goalName: '수능 수학 완성',
-      goalColor: '#10B981',
-      durationMinutes: 50,
-      isDone: true,
-      scheduledDate: '2026-11-11',
-    },
-    {
-      id: 'task-2',
-      title: '영어 단어 Day 12 암기',
-      goalName: '매일 영어 루틴',
-      goalColor: '#8B5CF6',
-      durationMinutes: 25,
-      isDone: false,
-      scheduledDate: '2026-11-11',
-    },
-    {
-      id: 'task-3',
-      title: '수능 국어 독서 기출 분석 1지문',
-      goalName: '수능 국어 완성',
-      goalColor: '#F59E0B',
-      durationMinutes: 40,
-      isDone: false,
-      scheduledDate: '2026-11-11',
-    },
-    {
-      id: 'task-4',
-      title: '수학 Ⅰ • 지수함수 필수 예제 풀이',
-      goalName: '수능 수학 완성',
-      goalColor: '#10B981',
-      durationMinutes: 45,
-      isDone: false,
-      scheduledDate: '2026-11-11',
-    },
-  ]);
+  const todayStr = getTodayDateStr();
+  const now = new Date();
+  const todayFormatted = `${now.getFullYear()}. ${String(now.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}. ${String(now.getDate()).padStart(2, '0')} (${DAY_NAMES[now.getDay()]})`;
 
-  const [delayedCount, setDelayedCount] = useState(1);
+  const todayTasks = useMemo(
+    () => tasks.filter(t => t.scheduledDate === todayStr),
+    [tasks, todayStr]
+  );
+
+  const delayedCount = useMemo(
+    () => tasks.filter(t => !t.isDone && t.scheduledDate < todayStr).length,
+    [tasks, todayStr]
+  );
+
+  const todayFocusedMinutes = useMemo(
+    () =>
+      sessions
+        .filter(s => s.date === todayStr)
+        .reduce((sum, s) => sum + (s.focusedMinutes || 0), 0),
+    [sessions, todayStr]
+  );
+
+  // 이번 주(일~토) 실제 학습 세션이 있는 요일 계산 및 연속 학습일(스트릭) 산출
+  const { weekActivity, streakDays } = useMemo(() => {
+    const studiedDates = new Set(
+      sessions.filter(s => s.focusedMinutes > 0).map(s => s.date)
+    );
+    tasks.forEach(t => {
+      if (t.isDone) studiedDates.add(t.scheduledDate);
+    });
+
+    const todayDow = now.getDay();
+    const sundayStr = addDaysToDateStr(todayStr, -todayDow);
+    const weekActivityArr = DAY_NAMES.map((day, idx) => {
+      const dateStr = addDaysToDateStr(sundayStr, idx);
+      return {
+        day,
+        isToday: idx === todayDow,
+        isDone: studiedDates.has(dateStr),
+      };
+    });
+
+    let streak = 0;
+    let cursor = todayStr;
+    while (studiedDates.has(cursor)) {
+      streak += 1;
+      cursor = addDaysToDateStr(cursor, -1);
+    }
+
+    return { weekActivity: weekActivityArr, streakDays: streak };
+  }, [sessions, tasks, todayStr]);
+
   const [isRescheduling, setIsRescheduling] = useState(false);
 
-  // 뽀모도로 타이머 상태 (Issue #15)
+  // 뽀모도로 타이머 상태
   const [isTimerModalOpen, setIsTimerModalOpen] = useState(false);
   const [timerTargetTask, setTimerTargetTask] = useState<{ id?: string; title: string }>({
     title: '오늘의 집중 학습',
   });
-  const [todayFocusedMinutes, setTodayFocusedMinutes] = useState(35);
 
-  const openTimerForTask = (task?: Task) => {
+  const openTimerForTask = (task?: TaskItem) => {
     if (task) {
       setTimerTargetTask({ id: task.id, title: task.title });
     } else {
@@ -96,71 +124,42 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     setIsTimerModalOpen(true);
   };
 
-  const handleSessionSaved = (minutes: number, completedTaskId?: string) => {
-    setTodayFocusedMinutes(prev => prev + minutes);
-    if (completedTaskId) {
-      setTasks(prev =>
-        prev.map(t => (t.id === completedTaskId ? { ...t, isDone: true } : t))
-      );
-    }
+  const handleSessionSaved = (
+    minutes: number,
+    completedTaskId?: string,
+    startTime?: string,
+    endTime?: string
+  ) => {
+    const endIso = endTime || new Date().toISOString();
+    const startIso =
+      startTime || new Date(Date.now() - minutes * 60 * 1000).toISOString();
+    onRecordSession({
+      focusedMinutes: minutes,
+      taskId: completedTaskId || timerTargetTask.id,
+      startTime: startIso,
+      endTime: endIso,
+      completeTask: Boolean(completedTaskId),
+    });
   };
 
-  // 동적 재조정 알고리즘 실행 및 DB/UI 즉각 반영 핸들러 (Issue #14)
-  const handleReschedule = async () => {
+  // 동적 재조정 실행
+  const handleReschedule = () => {
     if (isRescheduling) return;
     setIsRescheduling(true);
-
     try {
-      if (accessToken && accessToken !== 'mock_token_for_preview') {
-        const response = await fetch('http://localhost:5000/api/tasks/reschedule', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({
-            strategy: 'EVEN_DISTRIBUTION',
-          }),
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          if (data.all_tasks && data.all_tasks.length > 0) {
-            setTasks(
-              data.all_tasks.map((t: any) => ({
-                id: String(t.id),
-                title: t.title,
-                goalName: t.goal_name || targetExam,
-                goalColor: t.goal_color || '#10B981',
-                durationMinutes: t.duration_minutes,
-                isDone: Boolean(t.is_done),
-                scheduledDate: t.scheduled_date,
-              }))
-            );
-          }
-        }
+      const moved = onRescheduleDelayed();
+      if (moved > 0) {
+        alert(
+          `🎉 밀린 학습 ${moved}개가 오늘부터 남은 일정으로 균등 재조정되었습니다!`
+        );
       }
-
-      // UI 즉각 반영: 밀린 카운트 0으로 초기화 및 지연 알림 배너 닫힘
-      setDelayedCount(0);
-      alert('🎉 밀린 학습이 남은 일정으로 균등하게 재조정되었습니다!\n캘린더와 대시보드에 즉시 반영되었습니다.');
-    } catch (err) {
-      console.warn('재조정 API 호출 실패, 로컬 재조정 적용:', err);
-      setDelayedCount(0);
-      alert('🎉 밀린 학습이 남은 일정으로 균등하게 재조정되었습니다!');
     } finally {
       setIsRescheduling(false);
     }
   };
 
-  const toggleTask = (id: string) => {
-    setTasks(prev =>
-      prev.map(t => (t.id === id ? { ...t, isDone: !t.isDone } : t))
-    );
-  };
-
-  const completedCount = tasks.filter(t => t.isDone).length;
-  const totalCount = tasks.length;
+  const completedCount = todayTasks.filter(t => t.isDone).length;
+  const totalCount = todayTasks.length;
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   // 컴포넌트 조각들
@@ -261,58 +260,83 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* Task 목록 카드 */}
       <View style={styles.taskCardList}>
-        {tasks.map((task, idx) => (
-          <View key={task.id}>
+        {todayTasks.length === 0 ? (
+          <View style={{ paddingVertical: 28, alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: '#475569', marginBottom: 6 }}>
+              오늘 예정된 학습 일정이 없습니다.
+            </Text>
+            <Text style={{ fontSize: 12.5, color: '#94A3B8', marginBottom: 14 }}>
+              새 목표를 추가하면 오늘부터의 일정이 자동으로 생성됩니다.
+            </Text>
             <TouchableOpacity
-              style={styles.taskItem}
-              onPress={() => toggleTask(task.id)}
-              activeOpacity={0.7}
+              style={{
+                backgroundColor: '#4F46E5',
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                borderRadius: 12,
+              }}
+              onPress={onNavigateToGoalCreate}
+              activeOpacity={0.85}
             >
-              <View
-                style={[
-                  styles.checkbox,
-                  task.isDone && styles.checkboxChecked,
-                ]}
+              <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
+                + 새 목표 추가하기
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          todayTasks.map((task, idx) => (
+            <View key={task.id}>
+              <TouchableOpacity
+                style={styles.taskItem}
+                onPress={() => onToggleTask(task.id)}
+                activeOpacity={0.7}
               >
-                {task.isDone && <Text style={styles.checkIcon}>✓</Text>}
-              </View>
-
-              <View style={styles.taskInfo}>
-                <Text
+                <View
                   style={[
-                    styles.taskTitle,
-                    task.isDone && styles.taskTitleDone,
+                    styles.checkbox,
+                    task.isDone && styles.checkboxChecked,
                   ]}
                 >
-                  {task.title}
-                </Text>
-                <View style={styles.taskMetaRow}>
-                  <View
-                    style={[
-                      styles.goalColorDot,
-                      { backgroundColor: task.goalColor },
-                    ]}
-                  />
-                  <Text style={styles.goalNameText}>{task.goalName}</Text>
-                  <Text style={styles.metaSeparator}>•</Text>
-                  <Text style={styles.durationText}>⏱ {task.durationMinutes}분</Text>
+                  {task.isDone && <Text style={styles.checkIcon}>✓</Text>}
                 </View>
-              </View>
 
-              <View style={styles.taskRightActions}>
-                <TouchableOpacity
-                  style={styles.taskTimerChip}
-                  onPress={() => openTimerForTask(task)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.taskTimerChipText}>⏱ 타이머</Text>
-                </TouchableOpacity>
-                <Text style={styles.chevron}>›</Text>
-              </View>
-            </TouchableOpacity>
-            {idx < tasks.length - 1 && <View style={styles.taskDivider} />}
-          </View>
-        ))}
+                <View style={styles.taskInfo}>
+                  <Text
+                    style={[
+                      styles.taskTitle,
+                      task.isDone && styles.taskTitleDone,
+                    ]}
+                  >
+                    {task.title}
+                  </Text>
+                  <View style={styles.taskMetaRow}>
+                    <View
+                      style={[
+                        styles.goalColorDot,
+                        { backgroundColor: task.goalColor },
+                      ]}
+                    />
+                    <Text style={styles.goalNameText}>{task.goalName}</Text>
+                    <Text style={styles.metaSeparator}>•</Text>
+                    <Text style={styles.durationText}>⏱ {task.durationMinutes}분</Text>
+                  </View>
+                </View>
+
+                <View style={styles.taskRightActions}>
+                  <TouchableOpacity
+                    style={styles.taskTimerChip}
+                    onPress={() => openTimerForTask(task)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.taskTimerChipText}>⏱ 타이머</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.chevron}>›</Text>
+                </View>
+              </TouchableOpacity>
+              {idx < todayTasks.length - 1 && <View style={styles.taskDivider} />}
+            </View>
+          ))
+        )}
       </View>
     </View>
   );
@@ -336,34 +360,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </View>
         <View style={styles.statMetricDivider} />
         <View style={styles.statMetricBox}>
-          <Text style={styles.statMetricValue}>3일 연속</Text>
+          <Text style={styles.statMetricValue}>{streakDays}일 연속</Text>
           <Text style={styles.statMetricLabel}>학습 스트릭</Text>
         </View>
       </View>
 
       {/* 요일별 달성 미니 스트릭 뱃지 */}
       <View style={styles.weekStreakRow}>
-        {['일', '월', '화', '수', '목', '금', '토'].map((day, i) => {
-          const isToday = i === 6; // 토요일
-          const isPastDone = i >= 3 && i <= 5; // 수, 목, 금 완료
-          return (
-            <View key={day} style={styles.streakCol}>
-              <View
-                style={[
-                  styles.streakDot,
-                  isPastDone && styles.streakDotDone,
-                  isToday && styles.streakDotToday,
-                ]}
-              >
-                {isPastDone && <Text style={styles.streakCheck}>✓</Text>}
-                {isToday && <View style={styles.streakPulse} />}
-              </View>
-              <Text style={[styles.streakDayText, isToday && styles.streakDayTextToday]}>
-                {day}
-              </Text>
+        {weekActivity.map(item => (
+          <View key={item.day} style={styles.streakCol}>
+            <View
+              style={[
+                styles.streakDot,
+                item.isDone && styles.streakDotDone,
+                item.isToday && !item.isDone && styles.streakDotToday,
+              ]}
+            >
+              {item.isDone && <Text style={styles.streakCheck}>✓</Text>}
+              {item.isToday && !item.isDone && <View style={styles.streakPulse} />}
             </View>
-          );
-        })}
+            <Text style={[styles.streakDayText, item.isToday && styles.streakDayTextToday]}>
+              {item.day}
+            </Text>
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -377,8 +397,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <Text style={styles.aiInsightTitle}>AI 스터디 인사이트</Text>
       </View>
       <Text style={styles.aiInsightText}>
-        현재 목표인 <Text style={styles.aiHighlight}>{targetExam}</Text> 진도율이 순조롭습니다.
-        지수함수 필수 예제 풀이를 오늘 완료하면 주간 달성률이 85%에 도달해요!
+        {totalCount === 0 ? (
+          <>
+            핵심 목표 <Text style={styles.aiHighlight}>{targetExam}</Text> 달성을 위해
+            첫 학습 목표를 등록하고 오늘의 일정을 시작해 보세요!
+          </>
+        ) : progressPercent === 100 ? (
+          <>
+            오늘 계획한 <Text style={styles.aiHighlight}>{totalCount}개의 학습</Text>을 모두
+            완료했어요! 내일 일정도 미리 확인해 볼까요?
+          </>
+        ) : (
+          <>
+            오늘 목표 달성률은 <Text style={styles.aiHighlight}>{progressPercent}%</Text>입니다.
+            남은 {totalCount - completedCount}개의 과제를 뽀모도로 타이머로 하나씩 끝내 보세요!
+          </>
+        )}
       </Text>
       <TouchableOpacity
         style={styles.aiActionButton}
@@ -411,7 +445,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </View>
         {isDesktop && (
           <View style={styles.desktopDateBadge}>
-            <Text style={styles.desktopDateText}>📅 2026. 11. 14 (토) | 목표 D-27</Text>
+            <Text style={styles.desktopDateText}>📅 {todayFormatted} | {targetExam}</Text>
           </View>
         )}
       </View>

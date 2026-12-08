@@ -7,12 +7,27 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import {
+  getTodayDateStr,
+  addDaysToDateStr,
+  generateScheduleDates,
+  getApiBaseUrl,
+} from '../store/flowPlanStore';
 
 interface GoalCreateScreenProps {
   accessToken: string;
-  onGoalCreated: () => void;
+  onGoalCreated: (payload: {
+    name: string;
+    endDate: string;
+    dailyMinutes: number;
+    tasks: Array<{
+      title: string;
+      scheduledDate: string;
+      durationMinutes: number;
+      description?: string;
+    }>;
+  }) => void;
   onCancel: () => void;
 }
 
@@ -21,64 +36,103 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
   onGoalCreated,
   onCancel,
 }) => {
+  const todayStr = getTodayDateStr();
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  // Step 1: 목표 기본 정보
-  const [goalName, setGoalName] = useState('수능 수학 Ⅰ 개념 완성');
-  const [endDate, setEndDate] = useState('2026-12-11');
+  // Step 1: 목표 기본 정보 (더미 기본값 제거, 사용자가 직접 입력)
+  const [goalName, setGoalName] = useState('');
+  const [endDate, setEndDate] = useState(() => addDaysToDateStr(todayStr, 14));
   const [dailyMinutes, setDailyMinutes] = useState('60');
+  const [formError, setFormError] = useState('');
 
   // Step 2: 학습 분량 입력
-  const [inputMode, setInputMode] = useState<'text' | 'image'>('text');
-  const [materialsText, setMaterialsText] = useState(
-    '1단원 지수와 로그\n2단원 지수함수와 로그함수\n3단원 삼각함수의 뜻\n4단원 삼각함수의 그래프\n5단원 등차수열과 등비수열\n6단원 수열의 귀납적 정의'
-  );
+  const [materialsText, setMaterialsText] = useState('');
 
-  // Step 3: AI 분할 로딩 및 결과
+  // Step 3: 일정 분할 로딩 및 결과
   const [isAiLoading, setIsAiLoading] = useState(false);
-  const [generatedTasks, setGeneratedTasks] = useState<any[]>([]);
+  const [generatedTasks, setGeneratedTasks] = useState<
+    Array<{
+      title: string;
+      scheduled_date: string;
+      duration_minutes: number;
+      description: string;
+    }>
+  >([]);
 
-  // AI 목표 자동 분할 실행 핸들러
+  const handleGoStep2 = () => {
+    if (!goalName.trim()) {
+      setFormError('목표 이름을 입력해 주세요.');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate.trim())) {
+      setFormError('목표 완료일은 YYYY-MM-DD 형식으로 입력해 주세요.');
+      return;
+    }
+    setFormError('');
+    setStep(2);
+  };
+
+  // 목표 자동 분할 실행 핸들러
   const handleGenerateSchedule = async () => {
+    const materials = materialsText
+      .split('\n')
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    if (materials.length === 0) {
+      setFormError('학습할 단원이나 할 일을 한 줄 이상 입력해 주세요.');
+      return;
+    }
+
+    setFormError('');
     setIsAiLoading(true);
     setStep(3);
 
+    const mins = Math.max(10, Number(dailyMinutes) || 60);
+    const apiBase = getApiBaseUrl();
+
     try {
-      const materials = materialsText
-        .split('\n')
-        .map(s => s.trim())
-        .filter(Boolean);
+      if (apiBase) {
+        const response = await fetch(`${apiBase}/api/ai/split-tasks`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            goal_name: goalName.trim(),
+            start_date: todayStr,
+            end_date: endDate.trim(),
+            daily_minutes: mins,
+            materials,
+          }),
+        });
 
-      const response = await fetch('http://localhost:5000/api/ai/split-tasks', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({
-          goal_name: goalName,
-          start_date: new Date().toISOString().split('T')[0],
-          end_date: endDate,
-          daily_minutes: Number(dailyMinutes) || 60,
-          materials: materials,
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'AI 일정 분할에 실패했습니다.');
+        if (response.ok) {
+          const data = await response.json();
+          if (Array.isArray(data.data?.tasks) && data.data.tasks.length > 0) {
+            setGeneratedTasks(data.data.tasks);
+            return;
+          }
+        }
       }
 
-      setGeneratedTasks(data.data?.tasks || []);
-    } catch (error: any) {
-      console.warn('API 호출 경고 (Fallback 모드 작동):', error.message);
-      // 오프라인/Fallback 스케줄 생성
-      const mockMaterials = materialsText.split('\n').filter(Boolean);
-      const tasks = mockMaterials.map((m, i) => ({
+      // 클라이언트 균등 분배 알고리즘 (오늘 ~ 목표 완료일 사이 자동 배정)
+      const dates = generateScheduleDates(todayStr, endDate.trim(), materials.length);
+      const tasks = materials.map((m, i) => ({
         title: m,
-        scheduled_date: '2026-11-' + String(12 + i).padStart(2, '0'),
-        duration_minutes: 60,
-        description: `${m} 집중 개념 학습 및 예제 풀이`,
+        scheduled_date: dates[i],
+        duration_minutes: mins,
+        description: `${goalName.trim()} • 핵심 학습 및 정리`,
+      }));
+      setGeneratedTasks(tasks);
+    } catch {
+      const dates = generateScheduleDates(todayStr, endDate.trim(), materials.length);
+      const tasks = materials.map((m, i) => ({
+        title: m,
+        scheduled_date: dates[i],
+        duration_minutes: mins,
+        description: `${goalName.trim()} • 핵심 학습 및 정리`,
       }));
       setGeneratedTasks(tasks);
     } finally {
@@ -86,9 +140,40 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
     }
   };
 
-  const handleFinalSubmit = () => {
-    alert('새 목표와 AI 맞춤형 학습 일정이 성공적으로 등록되었습니다!');
-    onGoalCreated();
+  const handleFinalSubmit = async () => {
+    const mins = Math.max(10, Number(dailyMinutes) || 60);
+    const apiBase = getApiBaseUrl();
+
+    if (apiBase) {
+      try {
+        await fetch(`${apiBase}/api/goals`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            name: goalName.trim(),
+            end_date: endDate.trim(),
+            tasks: generatedTasks,
+          }),
+        });
+      } catch {
+        // 서버 미연결 시에도 로컬 영속 저장은 정상 반영
+      }
+    }
+
+    onGoalCreated({
+      name: goalName.trim(),
+      endDate: endDate.trim(),
+      dailyMinutes: mins,
+      tasks: generatedTasks.map(t => ({
+        title: t.title,
+        scheduledDate: t.scheduled_date,
+        durationMinutes: t.duration_minutes,
+        description: t.description,
+      })),
+    });
   };
 
   return (
@@ -191,11 +276,17 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
             />
           </View>
 
+          {formError ? (
+            <Text style={{ color: '#EF4444', fontSize: 12.5, fontWeight: '600', marginBottom: 12 }}>
+              {formError}
+            </Text>
+          ) : null}
+
           <View style={styles.footerRow}>
             <Text style={styles.footerNotice}>언제든 계획을 다시 조정할 수 있어요.</Text>
             <TouchableOpacity
               style={styles.nextBtn}
-              onPress={() => setStep(2)}
+              onPress={handleGoStep2}
               activeOpacity={0.85}
             >
               <Text style={styles.nextBtnText}>다음 단계 ➔</Text>
@@ -231,10 +322,19 @@ export const GoalCreateScreen: React.FC<GoalCreateScreenProps> = ({
             />
           </View>
 
+          {formError ? (
+            <Text style={{ color: '#EF4444', fontSize: 12.5, fontWeight: '600', marginBottom: 12 }}>
+              {formError}
+            </Text>
+          ) : null}
+
           <View style={styles.footerRow}>
             <TouchableOpacity
               style={styles.prevBtn}
-              onPress={() => setStep(1)}
+              onPress={() => {
+                setFormError('');
+                setStep(1);
+              }}
               activeOpacity={0.85}
             >
               <Text style={styles.prevBtnText}>‹ 이전 단계</Text>

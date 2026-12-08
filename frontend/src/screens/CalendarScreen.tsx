@@ -1,152 +1,67 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-
-export interface TaskItem {
-  id: string;
-  title: string;
-  duration_minutes: number;
-  scheduled_date: string;
-  is_done: boolean;
-  goal_name?: string;
-  goal_color?: string;
-}
+import React, { useState, useMemo } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+} from 'react-native';
+import { TaskItem, getTodayDateStr } from '../store/flowPlanStore';
 
 interface CalendarScreenProps {
   accessToken: string;
   nickname: string;
   targetExam: string;
+  tasks: TaskItem[];
+  onToggleTask: (taskId: string) => void;
+  onAddQuickTask: (title: string, scheduledDate: string, durationMinutes: number) => void;
+  onDeleteTask: (taskId: string) => void;
+  onRescheduleDelayed: () => number;
   onNavigateToGoalCreate?: () => void;
 }
 
 export const CalendarScreen: React.FC<CalendarScreenProps> = ({
-  accessToken,
-  nickname,
-  targetExam,
+  tasks,
+  onToggleTask,
+  onAddQuickTask,
+  onDeleteTask,
+  onRescheduleDelayed,
   onNavigateToGoalCreate,
 }) => {
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 10, 11)); // 2026년 11월 11일 기준
-  const [selectedDateStr, setSelectedDateStr] = useState('2026-11-11');
-
-  // Task 목록 (다양한 날짜와 목표 색상)
-  const [tasks, setTasks] = useState<TaskItem[]>([
-    {
-      id: 'task-1',
-      title: '수학 Ⅰ • 지수와 로그 개념 정리',
-      duration_minutes: 50,
-      scheduled_date: '2026-11-11',
-      is_done: true,
-      goal_name: '수능 수학 완성',
-      goal_color: '#10B981',
-    },
-    {
-      id: 'task-2',
-      title: '영어 단어 Day 12 암기',
-      duration_minutes: 25,
-      scheduled_date: '2026-11-11',
-      is_done: false,
-      goal_name: '매일 영어 루틴',
-      goal_color: '#8B5CF6',
-    },
-    {
-      id: 'task-3',
-      title: '수능 국어 독서 기출 분석 1지문',
-      duration_minutes: 40,
-      scheduled_date: '2026-11-11',
-      is_done: false,
-      goal_name: '수능 국어 완성',
-      goal_color: '#F59E0B',
-    },
-    {
-      id: 'task-4',
-      title: '수학 Ⅰ • 지수함수 필수 예제 풀이',
-      duration_minutes: 45,
-      scheduled_date: '2026-11-12',
-      is_done: false,
-      goal_name: '수능 수학 완성',
-      goal_color: '#10B981',
-    },
-    {
-      id: 'task-5',
-      title: '영어 독해 3문항 오답 정리',
-      duration_minutes: 30,
-      scheduled_date: '2026-11-10',
-      is_done: true,
-      goal_name: '매일 영어 루틴',
-      goal_color: '#8B5CF6',
-    },
-    {
-      id: 'task-6',
-      title: '국어 문법 핵심 요약',
-      duration_minutes: 35,
-      scheduled_date: '2026-11-13',
-      is_done: false,
-      goal_name: '수능 국어 완성',
-      goal_color: '#8B5CF6',
-    },
-  ]);
-
-  const [delayedCount, setDelayedCount] = useState(1);
+  const todayStr = getTodayDateStr();
+  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [selectedDateStr, setSelectedDateStr] = useState(todayStr);
   const [isRescheduling, setIsRescheduling] = useState(false);
 
-  const handleReschedule = async () => {
+  // 선택 날짜 빠른 할 일 추가 입력 상태
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickMinutes, setQuickMinutes] = useState('30');
+
+  const delayedCount = useMemo(
+    () => tasks.filter(t => !t.isDone && t.scheduledDate < todayStr).length,
+    [tasks, todayStr]
+  );
+
+  const handleReschedule = () => {
     if (isRescheduling) return;
     setIsRescheduling(true);
-
     try {
-      if (accessToken && accessToken !== 'mock_token_for_preview') {
-        const response = await fetch('http://localhost:5000/api/tasks/reschedule', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({
-            strategy: 'EVEN_DISTRIBUTION',
-          }),
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          if (data.all_tasks && data.all_tasks.length > 0) {
-            setTasks(
-              data.all_tasks.map((t: any) => ({
-                id: String(t.id),
-                title: t.title,
-                duration_minutes: t.duration_minutes,
-                scheduled_date: t.scheduled_date,
-                is_done: Boolean(t.is_done),
-                goal_name: t.goal_name || targetExam,
-                goal_color: t.goal_color || '#10B981',
-              }))
-            );
-          }
-        }
-      } else {
-        // Mock fallback: 미완료 태스크를 내일(11월 12일) 및 모레(13일)로 재배치
-        setTasks(prev =>
-          prev.map(t =>
-            !t.is_done && t.scheduled_date <= '2026-11-11'
-              ? { ...t, scheduled_date: '2026-11-12' }
-              : t
-          )
+      const moved = onRescheduleDelayed();
+      if (moved > 0) {
+        alert(
+          `🎉 완료하지 못한 학습 ${moved}개가 오늘부터 남은 일정으로 균등 재조정되었습니다!`
         );
       }
-
-      setDelayedCount(0);
-      alert('🎉 완료하지 못한 학습이 남은 일정으로 균등 재조정되었습니다!\n캘린더의 학습 일정이 업데이트되었습니다.');
-    } catch (err) {
-      console.warn('재조정 에러:', err);
-      setDelayedCount(0);
-      alert('🎉 학습 일정이 재조정되었습니다!');
     } finally {
       setIsRescheduling(false);
     }
   };
 
-  const handleToggleTask = (taskId: string) => {
-    setTasks(prev =>
-      prev.map(t => (t.id === taskId ? { ...t, is_done: !t.is_done } : t))
-    );
+  const handleQuickAdd = () => {
+    if (!quickTitle.trim()) return;
+    onAddQuickTask(quickTitle.trim(), selectedDateStr, Number(quickMinutes) || 30);
+    setQuickTitle('');
   };
 
   const year = currentDate.getFullYear();
@@ -157,16 +72,15 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
   const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
   const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
   const goToday = () => {
-    const today = new Date(2026, 10, 11);
-    setCurrentDate(today);
-    setSelectedDateStr('2026-11-11');
+    setCurrentDate(new Date());
+    setSelectedDateStr(getTodayDateStr());
   };
 
   const daysArray = [];
   for (let i = 0; i < firstDayIndex; i++) daysArray.push(null);
   for (let d = 1; d <= lastDate; d++) daysArray.push(d);
 
-  const selectedDateTasks = tasks.filter(t => t.scheduled_date === selectedDateStr);
+  const selectedDateTasks = tasks.filter(t => t.scheduledDate === selectedDateStr);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -254,7 +168,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
 
             const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
             const isSelected = dateStr === selectedDateStr;
-            const dateTasks = tasks.filter(t => t.scheduled_date === dateStr);
+            const dateTasks = tasks.filter(t => t.scheduledDate === dateStr);
 
             return (
               <TouchableOpacity
@@ -276,7 +190,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
                       key={t.id}
                       style={[
                         styles.taskDot,
-                        { backgroundColor: t.goal_color || '#4F46E5' },
+                        { backgroundColor: t.goalColor || '#4F46E5' },
                       ]}
                     />
                   ))}
@@ -287,12 +201,70 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
         </View>
       </View>
 
-      {/* 4. 선택한 날의 일정 목록 */}
+      {/* 4. 선택한 날의 일정 목록 + 빠른 추가 */}
       <View style={styles.dayTasksSection}>
         <View style={styles.dayTasksHeader}>
           <Text style={styles.dayTasksTitle}>
             {selectedDateStr} 일정 ({selectedDateTasks.length})
           </Text>
+        </View>
+
+        {/* 선택한 날짜에 빠른 할 일 추가 바 */}
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 8,
+            marginBottom: 12,
+            alignItems: 'center',
+          }}
+        >
+          <TextInput
+            style={{
+              flex: 1,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              fontSize: 13,
+              color: '#0F172A',
+            }}
+            value={quickTitle}
+            onChangeText={setQuickTitle}
+            placeholder={`${selectedDateStr} 할 일 빠른 추가...`}
+            placeholderTextColor="#94A3B8"
+          />
+          <TextInput
+            style={{
+              width: 58,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+              borderRadius: 12,
+              paddingHorizontal: 8,
+              paddingVertical: 10,
+              fontSize: 13,
+              color: '#0F172A',
+              textAlign: 'center',
+            }}
+            value={quickMinutes}
+            onChangeText={setQuickMinutes}
+            keyboardType="number-pad"
+            placeholder="분"
+          />
+          <TouchableOpacity
+            style={{
+              backgroundColor: '#4F46E5',
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              borderRadius: 12,
+            }}
+            onPress={handleQuickAdd}
+            activeOpacity={0.85}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>추가</Text>
+          </TouchableOpacity>
         </View>
 
         {selectedDateTasks.length === 0 ? (
@@ -305,23 +277,23 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
               <View key={task.id}>
                 <TouchableOpacity
                   style={styles.taskItem}
-                  onPress={() => handleToggleTask(task.id)}
+                  onPress={() => onToggleTask(task.id)}
                   activeOpacity={0.7}
                 >
                   <View
                     style={[
                       styles.checkbox,
-                      task.is_done && styles.checkboxChecked,
+                      task.isDone && styles.checkboxChecked,
                     ]}
                   >
-                    {task.is_done && <Text style={styles.checkIcon}>✓</Text>}
+                    {task.isDone && <Text style={styles.checkIcon}>✓</Text>}
                   </View>
 
                   <View style={styles.taskInfo}>
                     <Text
                       style={[
                         styles.taskTitle,
-                        task.is_done && styles.taskTitleDone,
+                        task.isDone && styles.taskTitleDone,
                       ]}
                     >
                       {task.title}
@@ -330,16 +302,22 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
                       <View
                         style={[
                           styles.goalColorDot,
-                          { backgroundColor: task.goal_color || '#4F46E5' },
+                          { backgroundColor: task.goalColor || '#4F46E5' },
                         ]}
                       />
-                      <Text style={styles.goalNameText}>{task.goal_name}</Text>
+                      <Text style={styles.goalNameText}>{task.goalName}</Text>
                       <Text style={styles.metaSeparator}>•</Text>
-                      <Text style={styles.durationText}>⏱ {task.duration_minutes}분</Text>
+                      <Text style={styles.durationText}>⏱ {task.durationMinutes}분</Text>
                     </View>
                   </View>
 
-                  <Text style={styles.chevron}>›</Text>
+                  <TouchableOpacity
+                    onPress={() => onDeleteTask(task.id)}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={{ fontSize: 12, color: '#94A3B8', fontWeight: '700' }}>삭제</Text>
+                  </TouchableOpacity>
                 </TouchableOpacity>
                 {idx < selectedDateTasks.length - 1 && (
                   <View style={styles.taskDivider} />

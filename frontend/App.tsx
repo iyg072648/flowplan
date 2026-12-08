@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   SafeAreaView,
   StatusBar,
@@ -16,6 +16,17 @@ import { CalendarScreen } from './src/screens/CalendarScreen';
 import { GoalCreateScreen } from './src/screens/GoalCreateScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { MyPageScreen } from './src/screens/MyPageScreen';
+import {
+  FlowPlanState,
+  GoalItem,
+  TaskItem,
+  StudySessionItem,
+  GOAL_COLORS,
+  getTodayDateStr,
+  loadFlowPlanState,
+  saveFlowPlanState,
+  rescheduleDelayedTasksLocally,
+} from './src/store/flowPlanStore';
 
 type TabType = 'HOME' | 'CALENDAR' | 'STATS' | 'MY';
 
@@ -23,20 +34,190 @@ export default function App() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 860; // 860px 이상이면 데스크톱 PC 레이아웃으로 전환
 
-  const [token, setToken] = useState<string | null>('mock_token_for_preview'); // 기본 로그인 상태
+  const [state, setState] = useState<FlowPlanState>(() => loadFlowPlanState());
   const [activeTab, setActiveTab] = useState<TabType>('HOME');
   const [isGoalCreateModal, setIsGoalCreateModal] = useState(false);
-  const [nickname, setNickname] = useState('테스터');
-  const [targetExam, setTargetExam] = useState('수능 수학 완성');
 
-  const handleLoginSuccess = (accessToken: string) => {
-    setToken(accessToken);
+  // 상태 변경 시 브라우저 localStorage에 자동 영속 저장
+  useEffect(() => {
+    saveFlowPlanState(state);
+  }, [state]);
+
+  const token = state.user?.token || null;
+  const nickname = state.user?.nickname || '';
+  const targetExam = state.user?.targetExam || '';
+
+  const handleLoginSuccess = (payload: {
+    token: string;
+    nickname: string;
+    targetExam: string;
+  }) => {
+    setState(prev => ({
+      ...prev,
+      user: {
+        token: payload.token,
+        nickname: payload.nickname,
+        targetExam: payload.targetExam,
+      },
+    }));
     setActiveTab('HOME');
   };
 
   const handleLogout = () => {
-    setToken(null);
+    setState(prev => ({
+      ...prev,
+      user: null,
+    }));
+    setIsGoalCreateModal(false);
     setActiveTab('HOME');
+  };
+
+  const handleUpdateProfile = (newNickname: string, newTargetExam: string) => {
+    setState(prev => {
+      if (!prev.user) return prev;
+      return {
+        ...prev,
+        user: {
+          ...prev.user,
+          nickname: newNickname.trim() || prev.user.nickname,
+          targetExam: newTargetExam.trim() || prev.user.targetExam,
+        },
+      };
+    });
+  };
+
+  const handleAddGoalWithTasks = (payload: {
+    name: string;
+    endDate: string;
+    dailyMinutes: number;
+    tasks: Array<{
+      title: string;
+      scheduledDate: string;
+      durationMinutes: number;
+      description?: string;
+    }>;
+  }) => {
+    const goalId = `goal_${Date.now()}`;
+    const color = GOAL_COLORS[state.goals.length % GOAL_COLORS.length];
+
+    const newGoal: GoalItem = {
+      id: goalId,
+      name: payload.name,
+      endDate: payload.endDate,
+      color,
+      dailyMinutes: payload.dailyMinutes,
+      createdAt: new Date().toISOString(),
+    };
+
+    const newTasks: TaskItem[] = payload.tasks.map((t, idx) => ({
+      id: `task_${Date.now()}_${idx}`,
+      goalId,
+      goalName: payload.name,
+      goalColor: color,
+      title: t.title,
+      description: t.description || '',
+      durationMinutes: t.durationMinutes,
+      scheduledDate: t.scheduledDate,
+      isDone: false,
+    }));
+
+    setState(prev => ({
+      ...prev,
+      goals: [newGoal, ...prev.goals],
+      tasks: [...prev.tasks, ...newTasks],
+    }));
+
+    setIsGoalCreateModal(false);
+    setActiveTab('CALENDAR');
+  };
+
+  const handleDeleteGoal = (goalId: string) => {
+    setState(prev => ({
+      ...prev,
+      goals: prev.goals.filter(g => g.id !== goalId),
+      tasks: prev.tasks.filter(t => t.goalId !== goalId),
+    }));
+  };
+
+  const handleToggleTask = (taskId: string) => {
+    setState(prev => ({
+      ...prev,
+      tasks: prev.tasks.map(t => (t.id === taskId ? { ...t, isDone: !t.isDone } : t)),
+    }));
+  };
+
+  const handleAddQuickTask = (title: string, scheduledDate: string, durationMinutes: number) => {
+    const defaultGoal = state.goals[0];
+    const newTask: TaskItem = {
+      id: `task_${Date.now()}`,
+      goalId: defaultGoal?.id || 'general',
+      goalName: defaultGoal?.name || targetExam || '일반 학습',
+      goalColor: defaultGoal?.color || '#4F46E5',
+      title: title.trim(),
+      durationMinutes: Math.max(5, durationMinutes || 30),
+      scheduledDate,
+      isDone: false,
+    };
+
+    setState(prev => ({
+      ...prev,
+      tasks: [...prev.tasks, newTask],
+    }));
+  };
+
+  const handleDeleteTask = (taskId: string) => {
+    setState(prev => ({
+      ...prev,
+      tasks: prev.tasks.filter(t => t.id !== taskId),
+    }));
+  };
+
+  const handleRescheduleDelayed = (): number => {
+    let moved = 0;
+    setState(prev => {
+      const { updatedTasks, movedCount } = rescheduleDelayedTasksLocally(prev.tasks, prev.goals);
+      moved = movedCount;
+      return {
+        ...prev,
+        tasks: updatedTasks,
+      };
+    });
+    return moved;
+  };
+
+  const handleRecordSession = (payload: {
+    focusedMinutes: number;
+    taskId?: string;
+    startTime: string;
+    endTime: string;
+    completeTask?: boolean;
+  }) => {
+    const newSession: StudySessionItem = {
+      id: `sess_${Date.now()}`,
+      taskId: payload.taskId,
+      focusedMinutes: payload.focusedMinutes,
+      date: getTodayDateStr(),
+      startTime: payload.startTime,
+      endTime: payload.endTime,
+    };
+
+    setState(prev => ({
+      ...prev,
+      sessions: [...prev.sessions, newSession],
+      tasks:
+        payload.completeTask && payload.taskId
+          ? prev.tasks.map(t => (t.id === payload.taskId ? { ...t, isDone: true } : t))
+          : prev.tasks,
+    }));
+  };
+
+  const handleResetAllData = () => {
+    setState(prev => ({
+      ...prev,
+      goals: [],
+      tasks: [],
+      sessions: [],
+    }));
   };
 
   if (!token) {
@@ -55,10 +236,7 @@ export default function App() {
       return (
         <GoalCreateScreen
           accessToken={token}
-          onGoalCreated={() => {
-            setIsGoalCreateModal(false);
-            setActiveTab('CALENDAR');
-          }}
+          onGoalCreated={handleAddGoalWithTasks}
           onCancel={() => setIsGoalCreateModal(false)}
         />
       );
@@ -70,7 +248,12 @@ export default function App() {
           <HomeScreen
             nickname={nickname}
             targetExam={targetExam}
-            accessToken={token || undefined}
+            accessToken={token}
+            tasks={state.tasks}
+            sessions={state.sessions}
+            onToggleTask={handleToggleTask}
+            onRescheduleDelayed={handleRescheduleDelayed}
+            onRecordSession={handleRecordSession}
             onNavigateToCalendar={() => setActiveTab('CALENDAR')}
             onNavigateToGoalCreate={() => setIsGoalCreateModal(true)}
           />
@@ -81,15 +264,33 @@ export default function App() {
             accessToken={token}
             nickname={nickname}
             targetExam={targetExam}
+            tasks={state.tasks}
+            onToggleTask={handleToggleTask}
+            onAddQuickTask={handleAddQuickTask}
+            onDeleteTask={handleDeleteTask}
+            onRescheduleDelayed={handleRescheduleDelayed}
             onNavigateToGoalCreate={() => setIsGoalCreateModal(true)}
           />
         );
       case 'STATS':
-        return <StatsScreen accessToken={token || undefined} nickname={nickname} />;
+        return (
+          <StatsScreen
+            nickname={nickname}
+            goals={state.goals}
+            tasks={state.tasks}
+            sessions={state.sessions}
+          />
+        );
       case 'MY':
         return (
           <MyPageScreen
             nickname={nickname}
+            targetExam={targetExam}
+            goals={state.goals}
+            tasks={state.tasks}
+            onUpdateProfile={handleUpdateProfile}
+            onDeleteGoal={handleDeleteGoal}
+            onResetAllData={handleResetAllData}
             onLogout={handleLogout}
             onNavigateToGoalCreate={() => setIsGoalCreateModal(true)}
           />

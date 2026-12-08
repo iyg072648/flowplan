@@ -9,13 +9,20 @@ import {
   ActivityIndicator,
 } from 'react-native';
 
+import { getApiBaseUrl } from '../store/flowPlanStore';
+
 interface PomodoroTimerModalProps {
   visible: boolean;
   onClose: () => void;
   taskTitle?: string;
   taskId?: string;
   accessToken?: string;
-  onSessionSaved?: (focusedMinutes: number, taskId?: string) => void;
+  onSessionSaved?: (
+    focusedMinutes: number,
+    taskId?: string,
+    startTime?: string,
+    endTime?: string
+  ) => void;
 }
 
 type TimerMode = 'FOCUS_25' | 'BREAK_5' | 'STOPWATCH';
@@ -111,9 +118,10 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
     const start = startTimeRef.current || new Date(now.getTime() - focusedSeconds * 1000);
 
     setIsSaving(true);
+    const apiBase = getApiBaseUrl();
     try {
-      if (accessToken && accessToken !== 'mock_token_for_preview') {
-        await fetch('http://localhost:5000/api/timer/session', {
+      if (apiBase && accessToken) {
+        await fetch(`${apiBase}/api/timer/session`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -129,16 +137,25 @@ export const PomodoroTimerModal: React.FC<PomodoroTimerModalProps> = ({
         });
       }
 
-      alert(`🎉 ${focusedMinutes}분간의 순공 시간이 안전하게 기록되었습니다!`);
+      alert(`🎉 ${focusedMinutes}분간의 순공 시간이 기록되었습니다!`);
       if (onSessionSaved) {
-        onSessionSaved(focusedMinutes, completeTaskOnFinish ? taskId : undefined);
+        onSessionSaved(
+          focusedMinutes,
+          completeTaskOnFinish ? taskId : undefined,
+          start.toISOString(),
+          now.toISOString()
+        );
       }
       onClose();
-    } catch (err: any) {
-      console.warn('타이머 세션 전송 경고 (로컬 반영):', err.message);
-      alert(`🎉 ${focusedMinutes}분간의 순공 시간이 로컬에 기록되었습니다!`);
+    } catch {
+      alert(`🎉 ${focusedMinutes}분간의 순공 시간이 기록되었습니다!`);
       if (onSessionSaved) {
-        onSessionSaved(focusedMinutes, completeTaskOnFinish ? taskId : undefined);
+        onSessionSaved(
+          focusedMinutes,
+          completeTaskOnFinish ? taskId : undefined,
+          start.toISOString(),
+          now.toISOString()
+        );
       }
       onClose();
     } finally {
