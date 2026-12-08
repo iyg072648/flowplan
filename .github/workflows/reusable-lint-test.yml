@@ -40,7 +40,7 @@ jobs:
       DB_NAME: flowplan_ci_test
     steps:
       - name: 📥 Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 🛠️ Setup Environment via Composite Action
         uses: ./.github/actions/setup-node-env
@@ -49,7 +49,7 @@ jobs:
           working-directory: ${{ inputs.working-directory }}
 
       - name: 📥 Download Build Artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.artifact-name }}
           path: ${{ inputs.working-directory }}/dist
