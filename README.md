@@ -107,11 +107,19 @@ flowplan/
 
 - [기여 가이드라인 (CONTRIBUTING.md)](./CONTRIBUTING.md)
 - [행동 강령 (CODE_OF_CONDUCT.md)](./CODE_OF_CONDUCT.md)
-- [OSS 라이선스 비교 분석 & Inner Source 도입 로드맵](./docs/OSS_License_Analysis_and_InnerSource_Roadmap.md)
+- [OSS 라이선스 비교 분석 & AI 기반 Inner Source 도입 로드맵](./docs/OSS_License_Analysis_and_InnerSource_Roadmap.md)
+- [10명 LLM 페르소나 피드백 · 2주 A/B 테스트 · Pivot/Persevere 결정 기록](./docs/Experiment_Pivot_Persevere_Decision.md)
 - [Docker 기반 배포 파이프라인 전략](./docs/Docker_Deployment_Strategy.md)
 - [Feature Flag · A/B 테스트 · Canary 롤아웃 리포트](./docs/Feature_Flags_AB_Canary_Report.md)
 - [Jest 80%+ 커버리지 · TDD · Playwright E2E 리포트](./docs/TDD_Coverage_E2E_Report.md)
 - [Getting Started Wiki](./docs/wiki/Getting-Started.md) · [Development Guide](./docs/wiki/Development-Guide.md) · [Troubleshooting](./docs/wiki/Troubleshooting.md)
+
+---
+
+## AI 활용 및 Inner Source 정책 명시
+
+- **AI-Assisted Development & Transparency**: 본 프로젝트의 일정 분할 프롬프트 설계(`docs/AI_Prompt_Strategy.md`), 10명 LLM 페르소나 시뮬레이션(`experiments/personas.json`), 코드/테스트 작성 과정에 생성형 AI 도구가 보조적으로 활용되었으며, 모든 변경 사항은 사람(Maintainer)의 검토와 자동화 품질 게이트(Jest 80%+ 커버리지, Playwright E2E, 보안 스캔)를 통과해 반영됩니다.
+- **Inner Source 거버넌스**: 조직 내부 확산 시 사내 민감 정보/시크릿의 외부 LLM 유출을 금지하고, AI가 보조한 코드 및 프롬프트 자산도 표준 PR 리뷰와 라이선스 컴플라이언스 검증을 거쳐 투명하게 공유합니다. (상세 로드맵: [OSS_License_Analysis_and_InnerSource_Roadmap.md](./docs/OSS_License_Analysis_and_InnerSource_Roadmap.md))
 
 ---
 
